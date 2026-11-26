@@ -26,11 +26,8 @@ const staticFiles = {
   '/chat.html': ['views/chat.html', 'text/html; charset=utf-8'],
   '/duan.html': ['views/duan.html', 'text/html; charset=utf-8'],
   '/admin.html': ['views/admin.html', 'text/html; charset=utf-8'],
-  '/css/style.css': ['public/css/style.css', 'text/css; charset=utf-8'],
-  '/css/account.css': ['public/css/account.css', 'text/css; charset=utf-8'],
-  '/css/social.css': ['public/css/social.css', 'text/css; charset=utf-8'],
-  '/css/project.css': ['public/css/project.css', 'text/css; charset=utf-8'],
-  '/css/project-detail.css': ['public/css/project-detail.css', 'text/css; charset=utf-8'],
+  '/css/bootstrap.min.css': ['public/css/bootstrap.min.css', 'text/css; charset=utf-8'],
+  '/css/theme.css': ['public/css/theme.css', 'text/css; charset=utf-8'],
   '/js/main.js': ['public/js/main.js', 'text/javascript; charset=utf-8'],
   '/js/ui.js': ['public/js/ui.js', 'text/javascript; charset=utf-8'],
   '/js/posts.js': ['public/js/posts.js', 'text/javascript; charset=utf-8'],
@@ -46,7 +43,9 @@ const staticFiles = {
   '/js/friends.js': ['public/js/friends.js', 'text/javascript; charset=utf-8'],
   '/js/messages.js': ['public/js/messages.js', 'text/javascript; charset=utf-8'],
   '/js/project.js': ['public/js/project.js', 'text/javascript; charset=utf-8'],
-  '/js/pj_detail.js': ['public/js/pj_detail.js', 'text/javascript; charset=utf-8']
+  '/js/pj_detail.js': ['public/js/pj_detail.js', 'text/javascript; charset=utf-8'],
+  '/js/bootstrap.bundle.min.js': ['public/js/bootstrap.bundle.min.js', 'text/javascript; charset=utf-8'],
+  '/js/admin.js': ['public/js/admin.js', 'text/javascript; charset=utf-8']
 };
 
 // API không có id trong đường dẫn: "METHOD /đường-dẫn" -> hàm xử lý
@@ -80,8 +79,7 @@ const routes = {
   'GET /api/users/search': social.searchUsers,
 
   // Dự án + tuyển dụng
-  'POST /api/projects': handlers.createProject,
-  'POST /api/projects-nontintuyen': project.createProject,
+  'POST /api/projects': project.createProject,
   'GET /api/projects': project.getProjects,
   'GET /api/tin-tuyen-dung': handlers.getJobs,
   'GET /api/statistics': handlers.getStatistics,
@@ -112,6 +110,7 @@ const paramRoutes = [
   // Nhóm 2: bài viết, like, bình luận
   withId('GET', '/api/posts/:id', social.getPost),
   withId('POST', '/api/posts/:id/like', social.likePost),
+  withId('DELETE', '/api/posts/:id', social.deletePost),
   withId('DELETE', '/api/posts/:id/like', social.unlikePost),
   withId('GET', '/api/posts/:id/comments', social.getComments),
   withId('POST', '/api/posts/:id/comments', social.addComment),
@@ -181,7 +180,7 @@ function findRoute(method, pathname) {
 
 export default function createServer() {
   return http.createServer(async (req, res) => {
-    console.log('Request:', req.method, req.url);
+    // console.log('Request:', req.method, req.url);
 
     const [pathname, queryString = ''] = req.url.split('?'); // tách phần ?query
     const query = new URLSearchParams(queryString);

@@ -54,11 +54,12 @@ function renderUsers(users) {
       <td>${escapeHtml(u.email)}</td>
       <td>${escapeHtml(u.HovaTen || '')}</td>
       <td>${u.trangThai}</td>
-      <td>${u.QuyenCSDL}</td>
+      
       <td>${u.QuyenCSDL !== 'rwxrwxrwx' ? `<button class="btn btn-xs btn-outline" onclick="toggleBan(${u.idUser}, '${u.trangThai === 'Active' ? 'Banned' : 'Active'}')">${u.trangThai === 'Active' ? 'Khóa' : 'Mở khóa'}</button>` : ''}</td>
     </tr>`).join('');
 }
 
+//<td>${u.QuyenCSDL}</td>
 window.toggleBan = async function (id, trangThai) {
   try {
     await setUserStatus(id, trangThai);
@@ -74,3 +75,4 @@ function renderLog(logs) {
 }
 
 load();
+

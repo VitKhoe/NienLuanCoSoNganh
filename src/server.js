@@ -1,14 +1,36 @@
+import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
 import createServer from './routes/index.js';
+import { logger } from './utils/logger.js';
 
-// Tự động tải biến môi trường từ file .env nếu có
 try {
   process.loadEnvFile?.();
 } catch {}
 
-const port = Number(process.env.PORT) || 8088;
+const host = 'localhost';
+const httpsPort = Number(process.env.PORT) || 443;
+const httpPort = 80;
 
-createServer().listen(port, () => {
-  console.log('==================================================');
-  console.log(`Server đang chạy tại: http://localhost:${port}`);
-  console.log('==================================================');
+http.createServer((req, res) => {
+  const reqHost = req.headers.host?.replace(/:\d+$/, ''); 
+  res.writeHead(301, { Location: `https://${reqHost}${req.url}` });
+  res.end();
+}).listen(httpPort, host, () => {
+  console.log(`HTTP Redirect Server đang chạy trên ${host}:${httpPort}`);
 });
+
+const sslOptions = {
+  key: fs.readFileSync('./certs/privkey.pem'),  
+  cert: fs.readFileSync('./certs/fullchain.pem') 
+};
+
+const app = createServer();
+
+https.createServer(sslOptions, (req, res) => {
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  logger.logRequest(req, res);
+  app.emit('request', req, res);
+}).listen(httpsPort, host, () => {
+  console.log(`HTTPS Server đang chạy trên ${host}:${httpsPort}`);
+});s

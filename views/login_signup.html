@@ -3,62 +3,97 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Đăng nhập / Đăng ký</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/account.css">
+    <title>Đăng nhập / Đăng ký — Switch</title>
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/theme.css">
   </head>
-  <body class="auth-page">
+  <body class="auth-page d-flex align-items-center justify-content-center min-vh-100">
 
-    <main class="card auth-card">
-      <div class="card-body">
-        <h1 class="auth-brand time-font">Switch</h1>
-
-        <div class="auth-tabs">
-          <button type="button" class="auth-tab is-active" data-tab="login">Đăng nhập</button>
-          <button type="button" class="auth-tab" data-tab="signup">Đăng ký</button>
+    <!-- ===== Card Đăng nhập / Đăng ký (Bootstrap 5 Card) ===== -->
+    <main class="card auth-card border-light-subtle shadow-sm rounded-4 w-100">
+      <div class="card-body p-4 p-md-5">
+        <!-- Brand -->
+        <div class="text-center mb-4">
+          <h1 class="auth-brand fw-bold mb-0">Switch</h1>
+          <p class="text-body-secondary small mb-0">Chào mừng bạn quay trở lại</p>
         </div>
 
-        <!-- Thông báo lỗi / thành công -->
-        <p id="authMessage" class="message" hidden></p>
+        <!-- Bootstrap Nav Tabs: Đăng nhập / Đăng ký -->
+        <ul class="nav nav-tabs mb-4 border-0" id="authTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold is-active" id="tab-login" data-tab="login" type="button" role="tab" aria-selected="true">
+              Đăng nhập
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="tab-signup" data-tab="signup" type="button" role="tab" aria-selected="false">
+              Đăng ký
+            </button>
+          </li>
+        </ul>
 
-        <!-- ===== Đăng nhập ===== -->
-        <form id="formLogin">
-          <div class="form-group">
-            <label for="loginEmail">Email</label>
-            <input type="email" id="loginEmail" autocomplete="email" required>
+        <!-- Thông báo lỗi / thành công -->
+        <p id="authMessage" class="message mb-3" hidden></p>
+
+        <!-- ===== Form Đăng nhập ===== -->
+        <form id="formLogin" novalidate>
+          <div class="mb-3">
+            <label for="loginEmail" class="form-label fw-semibold">Email</label>
+            <input type="email" id="loginEmail" class="form-control" autocomplete="email" required placeholder="you@example.com">
+            <div class="invalid-feedback">Vui lòng nhập email hợp lệ.</div>
           </div>
-          <div class="form-group">
-            <label for="loginPassword">Mật khẩu</label>
-            <input type="password" id="loginPassword" autocomplete="current-password" required>
+          <div class="mb-3">
+            <label for="loginPassword" class="form-label fw-semibold">Mật khẩu</label>
+            <input type="password" id="loginPassword" class="form-control" autocomplete="current-password" required placeholder="••••••••">
+            <div class="invalid-feedback">Vui lòng nhập mật khẩu.</div>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+          <div class="d-grid">
+            <button type="submit" id="btnLogin" class="btn btn-primary fw-semibold py-2">
+              <span class="btn-login-label">Đăng nhập</span>
+              <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+            </button>
+          </div>
         </form>
 
-        <!-- ===== Đăng ký ===== -->
-        <form id="formSignup" hidden>
-          <div class="form-group">
-            <label for="signupUsername">Tên đăng nhập</label>
-            <input type="text" id="signupUsername" minlength="3" maxlength="50"
-              autocomplete="username" required>
+
+
+        <!-- ===== Form Đăng ký ===== -->
+        <form id="formSignup" hidden novalidate>
+          <div class="mb-3">
+            <label for="signupUsername" class="form-label fw-semibold">Tên đăng nhập</label>
+            <input type="text" id="signupUsername" class="form-control" autocomplete="username" required minlength="3" maxlength="50" placeholder="tên_của_bạn">
+            <div class="invalid-feedback">Tên đăng nhập phải từ 3 đến 50 ký tự.</div>
           </div>
-          <div class="form-group">
-            <label for="signupEmail">Email</label>
-            <input type="email" id="signupEmail" autocomplete="email" required>
+          <div class="mb-3">
+            <label for="signupEmail" class="form-label fw-semibold">Email</label>
+            <input type="email" id="signupEmail" class="form-control" autocomplete="email" required placeholder="you@example.com">
+            <div class="invalid-feedback">Vui lòng nhập email hợp lệ.</div>
           </div>
-          <div class="form-group">
-            <label for="signupPassword">Mật khẩu (từ 6 ký tự)</label>
-            <input type="password" id="signupPassword" minlength="6" maxlength="128"
-              autocomplete="new-password" required>
+          <div class="mb-3">
+            <label for="signupPassword" class="form-label fw-semibold">Mật khẩu (từ 6 ký tự)</label>
+            <input type="password" id="signupPassword" class="form-control" autocomplete="new-password" required minlength="6" maxlength="128" placeholder="••••••••">
+            <div class="invalid-feedback">Mật khẩu phải ít nhất 6 ký tự.</div>
           </div>
-          <div class="form-group">
-            <label for="signupConfirm">Nhập lại mật khẩu</label>
-            <input type="password" id="signupConfirm" autocomplete="new-password" required>
+          <div class="mb-3">
+            <label for="signupConfirm" class="form-label fw-semibold">Nhập lại mật khẩu</label>
+            <input type="password" id="signupConfirm" class="form-control" autocomplete="new-password" required placeholder="••••••••">
+            <div class="invalid-feedback">Mật khẩu nhập lại không khớp.</div>
           </div>
-          <button type="submit" class="btn btn-success btn-block">Tạo tài khoản</button>
+          <div class="d-grid">
+            <button type="submit" id="btnSignup" class="btn btn-success fw-semibold py-2">
+              <span class="btn-signup-label">Tạo tài khoản</span>
+              <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="text-center mt-3">
+            <a href="#" class="text-decoration-none small fw-semibold text-primary" data-tab="login">Đã có tài khoản? Đăng nhập</a>
+          </div>
         </form>
       </div>
     </main>
 
+    <!-- Bootstrap 5.3 JS Bundle (CDN) -->
+    <script src="/js/bootstrap.bundle.min.js"></script>
     <script type="module" src="/js/login.js"></script>
   </body>
 </html>

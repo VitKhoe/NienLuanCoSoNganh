@@ -9,7 +9,7 @@ const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
   port: Number(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : '1234',
+  password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'csdl2',
   waitForConnections: true,
   connectionLimit: 10,
@@ -24,7 +24,7 @@ pool.getConnection((err, conn) => {
     console.warn('   Hãy đảm bảo MySQL đang chạy và kiểm tra lại thông tin cấu hình trong .env');
     return;
   }
-  console.log('✅ Đã kết nối MySQL qua Connection Pool thành công.');
+  console.log('Đã kết nối MySQL qua Connection Pool thành công.');
 
   conn.release();
 });

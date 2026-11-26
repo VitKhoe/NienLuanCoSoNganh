@@ -4,13 +4,14 @@
  */
 
 import { initNavbar } from './navbar.js';
-import {  ensureLoggedIn, 
-  getProjectDetail, 
-  fetchProjects, 
-  removeMember, 
-  createProjectNon_TT, 
-  fetchProjectDocuments,  
-  addProjectDocument, 
+import {
+  ensureLoggedIn,
+  getProjectDetail,
+  fetchProjects,
+  removeMember,
+  createProjectNon_TT,
+  fetchProjectDocuments,
+  addProjectDocument,
   deleteProjectDocument,
   updateTask,
   deleteTask,
@@ -19,8 +20,9 @@ import {  ensureLoggedIn,
   addTaskComment,
   getTaskFiles,
   uploadTaskFile,
-  createTaskReminder} from './api.js';
-import {createRecruitment} from './recruitments.js';
+  createTaskReminder
+} from './api.js';
+import { createRecruitment } from './recruitments.js';
 //import { closeModal } from './ui.js';
 // Biến lưu trữ trạng thái ứng dụng
 let currentUserId = localStorage.getItem('currentUserId') ? Number(localStorage.getItem('currentUserId')) : null;
@@ -86,11 +88,11 @@ function closeModal(id) {
 }
 
 // Các hàm mở modal thủ công được gán vào window để gọi từ HTML/Code
-window.openEditProjectModal = function() {
+window.openEditProjectModal = function () {
   if (!currentProject) return;
   document.getElementById('editProjectId').value = currentProject.idDuAn;
   document.getElementById('modalProjectTitle').innerText = 'Chỉnh sửa thông tin dự án';
-  
+
   document.getElementById('tenDuAn').value = currentProject.tenDuAn || '';
   document.getElementById('moTa').value = currentProject.moTa || '';
   document.getElementById('ngayBD').value = currentProject.ngayBD || '';
@@ -100,13 +102,13 @@ window.openEditProjectModal = function() {
   openModal('createProjectModal');
 };
 
-window.openAddMemberModal = function() {
+window.openAddMemberModal = function () {
   const form = document.getElementById('memberForm');
   if (form) form.reset();
   openModal('memberModal');
 };
 
-window.openReviewModal = function(idUser, userName) {
+window.openReviewModal = function (idUser, userName) {
   const form = document.getElementById('reviewForm');
   if (form) form.reset();
   document.getElementById('reviewTargetUserId').value = idUser;
@@ -128,7 +130,7 @@ async function loadProjects() {
     console.error(err);
     projectListEl.innerHTML = `<li class="error-text">❌ Lỗi khi tải dự án.</li>`;
   }
-    
+
 }
 
 function renderProjectList(list) {
@@ -138,7 +140,7 @@ function renderProjectList(list) {
     projectListEl.innerHTML = `<li class="empty-text">Chưa có dự án nào.</li>`;
     return;
   }
-  
+
   const statusLabels = {
     not_started: 'Chưa bắt đầu',
     in_progress: 'Đang làm',
@@ -148,8 +150,8 @@ function renderProjectList(list) {
     
     <li class="project-item" data-id="${p.idDuAn}" onclick="selectProject(${p.idDuAn})">
       <div class="project-item-header">
-        <h4 class="project-title">${escapeHtml(p.tenDuAn)}</h4>
-        <span class="badge badge-${p.trangThai}">
+        <span class="project-title bold-title">${escapeHtml(p.tenDuAn)}</span>
+        <span class="aline-r badge badge-${p.trangThai}">
           ${statusLabels[p.trangThai] || p.trangThai}
         </span>
       </div>
@@ -191,7 +193,7 @@ document.getElementById('sidebarToggleOpen').addEventListener('click', () => {
 // ==========================================
 // 4. HIỂN THỊ CHI TIẾT DỰ ÁN (CỘT PHẢI)
 // ==========================================
-window.selectProject = async function(idDuAn) {
+window.selectProject = async function (idDuAn) {
   const panel = document.getElementById('projectDetailPanel');
   panel.innerHTML = `<div class="loading-state"><p>Đang tải chi tiết dự án...</p></div>`;
 
@@ -202,15 +204,22 @@ window.selectProject = async function(idDuAn) {
     const [tasksData] = await Promise.all([
       fetchTasksByProject(idDuAn)
     ]);
+    document.querySelectorAll('#projectList .project-item').forEach((item) => {
+      item.classList.remove('is-active');
+    });
+    const currentItem = document.querySelector(`#projectList .project-item[data-id="${idDuAn}"]`);
+    if (currentItem) {
+      currentItem.classList.add('is-active');
+    }
     renderProjectDetail(res, tasksData);
     loadProjectDocuments(idDuAn, isMemberOfProject(res, currentUserId));
     panel.addEventListener('click', (e) => {
-    // Kiểm tra nút được click có matcher class/id mong muốn không
-    if (e.target.closest('#btnOpenRecruitmentModal')) {
-      if (!currentProject) return alert('Chưa chọn dự án!');
-      openModal('recruitmentModal');
-    }
-  });
+      // Kiểm tra nút được click có matcher class/id mong muốn không
+      if (e.target.closest('#btnOpenRecruitmentModal')) {
+        if (!currentProject) return alert('Chưa chọn dự án!');
+        openModal('recruitmentModal');
+      }
+    });
 
   } catch (err) {
     console.error(err);
@@ -305,7 +314,7 @@ async function loadProjectDocuments(idDuAn, isOwner = false) {
     const documents = Array.isArray(res) ? res : (res?.data || []);
 
     if (countBadge) {
-      countBadge.textContent = `📂 Văn kiện & Tài liệu dự án (${documents.length})`;
+      countBadge.textContent = `Văn kiện & Tài liệu dự án (${documents.length})`;
     }
 
     container.innerHTML = renderVanKienTable(documents, { idDuAn, isOwner });
@@ -327,22 +336,22 @@ function renderProjectDetail(p, tasks = []) {
     <div class="project-detail-header">
       <div>
         <h3>${escapeHtml(p.tenDuAn)}</h3>
-        <span class="badge status-${p.trangThai}">${getStatusLabel(p.trangThai)}</span>
+        <span class="badge status-${p.trangThai}" style="margin-bottom: 10px;">${getStatusLabel(p.trangThai)}</span>
       </div>
       <div class="project-actions">
         ${isOwner ? `
-          <button class="btn btn-sm btn-outline" onclick="openEditProjectModal(${JSON.stringify(p).replace(/"/g, '&quot;')})">✏️ Sửa</button>
-          <button class="btn btn-sm btn-danger" onclick="handleDeleteProject(${p.idDuAn})">🗑️ Xóa</button>
+          <button class="btn btn-sm btn-outline" onclick="openEditProjectModal(${JSON.stringify(p).replace(/"/g, '&quot;')})">Sửa</button>
+          <button class="btn btn-sm btn-danger" onclick="handleDeleteProject(${p.idDuAn})">Xóa</button>
         ` : `
-          <button class="btn btn-sm btn-warning" onclick="handleLeaveProject(${p.idDuAn})">🚪 Rút khỏi dự án</button>
+          <button class="btn btn-sm btn-warning" onclick="handleLeaveProject(${p.idDuAn})">Rút khỏi dự án</button>
         `}
       </div>
       <br>
       <button class="btn btn-primary" onclick="openCreateTaskModal()">
-        ➕ Tạo công việc mới
+        Tạo công việc mới
       </button>
       <button id="btnOpenRecruitmentModal" class="btn btn-primary">
-        📢 Đăng tin tuyển dụng
+        Đăng tin tuyển dụng
       </button>
     </div>
 
@@ -355,7 +364,7 @@ function renderProjectDetail(p, tasks = []) {
       <!-- 📂 KHU VỰC VĂN KIỆN DỰ ÁN -->
       <div class="project-documents-section" style="margin-top: 24px;">
         <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4 id="docCountBadge">📂 Văn kiện & Tài liệu dự án (0)</h4>
+          <h4 id="docCountBadge">Văn kiện & Tài liệu dự án (0)</h4>
           <button type="button" class="btn btn-sm btn-primary" onclick="toggleAddDocumentForm()">
             + Gắn link Google Drive
           </button>
@@ -366,7 +375,7 @@ function renderProjectDetail(p, tasks = []) {
       <!-- KHU VỰC THÀNH VIÊN DỰ ÁN -->
       <div class="project-members-section" style="margin-top: 24px;">
         <div class="section-header">
-          <h4>👥 Thành viên dự án (${(p.thanhVien || []).length})</h4>
+          <h4>Thành viên dự án (${(p.thanhVien || []).length})</h4>
           ${isOwner ? `<button class="btn btn-sm btn-primary" onclick="openAddMemberModal()">+ Thêm / Phân quyền</button>` : ''}
         </div>
 
@@ -394,7 +403,7 @@ function renderProjectDetail(p, tasks = []) {
       <!-- KHU VỰC DANH SÁCH TASK -->
       <div class="project-tasks-section" style="margin-top: 24px;">
         <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h4>📋 Danh sách công việc (${tasks.length})</h4>
+          <h4>Danh sách công việc (${tasks.length})</h4>
         </div>
 
         ${tasks.length === 0 ? `
@@ -402,8 +411,8 @@ function renderProjectDetail(p, tasks = []) {
         ` : `
           <div class="task-list-items" style="display: flex; flex-direction: column; gap: 10px;">
             ${tasks.map(t => {
-              const assignedList = t.assignedUsers;
-              return `
+    const assignedList = t.assignedUsers;
+    return `
                 <div class="task-card-row" style="padding: 12px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fff; display: flex; justify-content: space-between; align-items: center;">
                   <div class="task-main-info">
                     <div style="display: flex; align-items: center; gap: 8px;">
@@ -414,16 +423,16 @@ function renderProjectDetail(p, tasks = []) {
                     </div>
 
                     <div style="font-size: 13px; color: #555; margin-top: 6px;">
-                      👤 <strong>Người thực hiện:</strong> 
-                      ${assignedList && assignedList.length > 0 
-                        ? assignedList.map(u => `<span style="background: #e9ecef; padding: 2px 6px; border-radius: 3px; font-size: 12px; margin-right: 4px;">${escapeHtml(u.tenNguoiDung || `User #${u.idUser}`)}</span>`).join('')
-                        : '<span style="color: #999; font-style: italic;">Chưa phân công</span>'
-                      }
+                       <strong>Người thực hiện:</strong> 
+                      ${assignedList && assignedList.length > 0
+        ? assignedList.map(u => `<span style="background: #e9ecef; padding: 2px 6px; border-radius: 3px; font-size: 12px; margin-right: 4px;">${escapeHtml(u.tenNguoiDung || `User #${u.idUser}`)}</span>`).join('')
+        : '<span style="color: #999; font-style: italic;">Chưa phân công</span>'
+      }
                     </div>
 
                     ${t.deadLine ? `
                       <div style="font-size: 12px; color: #888; margin-top: 4px;">
-                        ⏰ Hạn chót: ${t.deadLine}
+                       Hạn chót: ${t.deadLine}
                       </div>
                     ` : ''}
                   </div>
@@ -433,17 +442,17 @@ function renderProjectDetail(p, tasks = []) {
                   </div>
                 </div>
               `;
-            }).join('')}
+  }).join('')}
           </div>
         `}
       </div>
     </div>
   `;
 }
-window.toggleAddDocumentForm = function() {
+window.toggleAddDocumentForm = function () {
   openModal('addDocumentModal');
 };
-window.openTaskDetailModal = async function(idTask) {
+window.openTaskDetailModal = async function (idTask) {
   const task = currentTasks.find((t) => t.idTask === idTask);
   if (!task) return alert('Không tìm thấy công việc');
 
@@ -456,7 +465,7 @@ window.openTaskDetailModal = async function(idTask) {
   modal.className = 'modal';
   modal.id = 'taskDetailModal';
   modal.innerHTML = `
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-content">
       <div class="modal-header">
         <h5 class="modal-title">📌 Chi tiết công việc</h5>
         <button type="button" class="modal-close" onclick="this.closest('.modal').remove()">&times;</button>
@@ -494,7 +503,7 @@ window.openTaskDetailModal = async function(idTask) {
         </div>
 
         <hr>
-        <h6>👥 Phân công (chọn thành viên)</h6>
+        <h6>Phân công (chọn thành viên)</h6>
         <div style="max-height:120px;overflow:auto;">
           ${members.map((m) => `
             <label style="display:block;margin:2px 0;">
@@ -503,7 +512,7 @@ window.openTaskDetailModal = async function(idTask) {
         </div>
 
         <hr>
-        <h6>💬 Thảo luận</h6>
+        <h6>Thảo luận</h6>
         <div id="tdComments" style="max-height:140px;overflow:auto;background:#f9f9f9;padding:8px;border-radius:6px;"></div>
         <div style="display:flex;gap:6px;margin-top:6px;">
           <input type="text" id="tdCommentInput" class="form-control" placeholder="Viết bình luận...">
@@ -511,15 +520,15 @@ window.openTaskDetailModal = async function(idTask) {
         </div>
 
         <hr>
-        <h6>📎 Tệp đính kèm</h6>
+        <h6>Tệp đính kèm</h6>
         <div id="tdFiles" style="max-height:120px;overflow:auto;"></div>
         <input type="file" id="tdFileInput" style="margin-top:6px;" onchange="tdUploadFile(${idTask})">
 
         <hr>
         <div class="modal-footer">
-          <button type="button" class="btn btn-primary" onclick="tdSave(${idTask})">💾 Lưu</button>
-          <button type="button" class="btn btn-warning" onclick="tdRemind(${idTask})">⏰ Nhắc nhở</button>
-          <button type="button" class="btn btn-danger" onclick="tdDelete(${idTask})">🗑️ Xóa</button>
+          <button type="button" class="btn btn-primary" onclick="tdSave(${idTask})"> Lưu</button>
+          <button type="button" class="btn btn-warning" onclick="tdRemind(${idTask})"> Nhắc nhở</button>
+          <button type="button" class="btn btn-danger" onclick="tdDelete(${idTask})"> Xóa</button>
         </div>
       </div>
     </div>
@@ -529,7 +538,7 @@ window.openTaskDetailModal = async function(idTask) {
   tdLoadFiles(idTask);
 };
 
-window.tdSave = async function(idTask) {
+window.tdSave = async function (idTask) {
   const data = {
     tenTask: document.getElementById('tdTenTask').value.trim(),
     moTa: document.getElementById('tdMoTa').value.trim(),
@@ -548,7 +557,7 @@ window.tdSave = async function(idTask) {
   } catch (e) { alert(e.message || 'Lỗi khi lưu'); }
 };
 
-window.tdDelete = async function(idTask) {
+window.tdDelete = async function (idTask) {
   if (!confirm('Xóa công việc này?')) return;
   try {
     await deleteTask(idTask);
@@ -558,14 +567,14 @@ window.tdDelete = async function(idTask) {
   } catch (e) { alert(e.message || 'Lỗi khi xóa'); }
 };
 
-window.tdRemind = async function(idTask) {
+window.tdRemind = async function (idTask) {
   try {
     const r = await createTaskReminder(idTask);
     alert(r.message || 'Đã gửi nhắc nhở');
   } catch (e) { alert(e.message || 'Lỗi khi gửi nhắc nhở'); }
 };
 
-window.tdLoadComments = async function(idTask) {
+window.tdLoadComments = async function (idTask) {
   const box = document.getElementById('tdComments');
   try {
     const list = await getTaskComments(idTask);
@@ -575,7 +584,7 @@ window.tdLoadComments = async function(idTask) {
   } catch { box.innerHTML = '<i>Không tải được bình luận</i>'; }
 };
 
-window.tdAddComment = async function(idTask) {
+window.tdAddComment = async function (idTask) {
   const inp = document.getElementById('tdCommentInput');
   const nd = inp.value.trim();
   if (!nd) return;
@@ -586,7 +595,7 @@ window.tdAddComment = async function(idTask) {
   } catch (e) { alert(e.message || 'Lỗi khi bình luận'); }
 };
 
-window.tdLoadFiles = async function(idTask) {
+window.tdLoadFiles = async function (idTask) {
   const box = document.getElementById('tdFiles');
   try {
     const list = await getTaskFiles(idTask);
@@ -596,7 +605,7 @@ window.tdLoadFiles = async function(idTask) {
   } catch { box.innerHTML = '<i>Không tải được tệp</i>'; }
 };
 
-window.tdUploadFile = async function(idTask) {
+window.tdUploadFile = async function (idTask) {
   const inp = document.getElementById('tdFileInput');
   const file = inp.files && inp.files[0];
   if (!file) return;
@@ -669,26 +678,26 @@ function initFormEvents() {
       try {
         if (editId) {
           const res = await createProjectNon_TT(data);
-        if (res.ok) {
-          closeModal('createProjectModal');
-          await loadProjects();
-          if (editId) selectProject(editId);
-        } else {
-          const err = await res.json();
-          alert(err.message || 'Lỗi khi lưu thông tin dự án');
-        }
+          if (res.ok) {
+            closeModal('createProjectModal');
+            await loadProjects();
+            if (editId) selectProject(editId);
+          } else {
+            const err = await res.json();
+            alert(err.message || 'Lỗi khi lưu thông tin dự án');
+          }
 
         }
         else {
           const res = await createProjectNon_TT(data);
           if (res.ok) {
-          closeModal('createProjectModal');
-          await loadProjects();
-          if (editId) selectProject(editId);
-        } else {  
-          const err = await res;
-          alert(err.message || 'Lỗi khi lưu thông tin dự án');
-        }
+            closeModal('createProjectModal');
+            await loadProjects();
+            if (editId) selectProject(editId);
+          } else {
+            const err = await res;
+            alert(err.message || 'Lỗi khi lưu thông tin dự án');
+          }
         }
       } catch (err) {
         console.error(err);
@@ -759,7 +768,7 @@ function initFormEvents() {
 }
 
 // 18. Xóa dự án
-window.handleDeleteProject = async function(idDuAn) {
+window.handleDeleteProject = async function (idDuAn) {
   if (!confirm('Bạn có chắc chắn muốn xóa dự án này? Thao tác không thể hoàn tác!')) return;
   try {
     const res = await fetch(`/api/projects/${idDuAn}`, { method: 'DELETE' });
@@ -778,7 +787,7 @@ window.handleDeleteProject = async function(idDuAn) {
 };
 
 // 21. Xóa thành viên
-window.handleRemoveMember = async function(idUser, projectId) {
+window.handleRemoveMember = async function (idUser, projectId) {
   if (!confirm('Bạn có chắc muốn xóa thành viên này khỏi dự án?')) return;
   try {
     const res = await removeMember(projectId, idUser);
@@ -793,7 +802,7 @@ window.handleRemoveMember = async function(idUser, projectId) {
 };
 
 // 22. Rút khỏi dự án
-window.handleLeaveProject = async function(idDuAn) {
+window.handleLeaveProject = async function (idDuAn) {
   if (!confirm('Bạn có chắc chắn muốn rút khỏi dự án này?')) return;
   try {
     const res = await fetch(`/api/projects/${idDuAn}/leave`, { method: 'POST' });
@@ -820,15 +829,15 @@ function escapeHtml(str) {
 
 function getStatusLabel(status) {
   switch (status) {
-    case 'in_progress': return '🚀 Đang thực hiện';
-    case 'completed': return '✅ Hoàn thành';
-    case 'not_started': return '⏳ Chưa bắt đầu';
+    case 'in_progress': return 'Đang thực hiện';
+    case 'completed': return 'Hoàn thành';
+    case 'not_started': return 'Chưa bắt đầu';
     default: return 'Khác';
   }
 }
 
 
-window.openEditProjectModal = function(project) {
+window.openEditProjectModal = function (project) {
   const p = project || currentProject;
   if (!p) return alert('Vui lòng chọn dự án cần chỉnh sửa');
 
@@ -875,7 +884,7 @@ document.addEventListener('DOMContentLoaded', () => {
         await updateProject(idDuAn, data);
         alert('Cập nhật dự án thành công!');
         closeModal('editProjectModal');
-        
+
         // Reload lại danh sách và chi tiết dự án
         await loadProjects();
         if (typeof selectProject === 'function') {
@@ -888,39 +897,39 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   const formCreateRecruitment = document.getElementById('createRecruitmentForm');
-if (formCreateRecruitment) {
-  formCreateRecruitment.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  if (formCreateRecruitment) {
+    formCreateRecruitment.addEventListener('submit', async (e) => {
+      e.preventDefault();
 
-    if (!currentProject) {
-      alert('Vui lòng chọn dự án trước!');
-      return;
-    }
-
-    const data = {
-      idDuAn: currentProject.idDuAn,
-      tieuDe: document.getElementById('recruitmentTitle').value.trim(),
-      yeuCau: document.getElementById('recruitmentRequirements').value.trim(),
-      hanNop: document.getElementById('recruitmentDeadline').value || null,
-      trangThai: document.getElementById('recruitmentStatus').value
-    };
-
-    try {
-      await createRecruitment(data);
-      alert('Đăng tin tuyển dụng thành công!');
-      closeModal('recruitmentModal');
-      formCreateRecruitment.reset();
-      
-      // Reload lại thông tin dự án hiện tại
-      if (typeof selectProject === 'function') {
-        selectProject(currentProject.idDuAn);
+      if (!currentProject) {
+        alert('Vui lòng chọn dự án trước!');
+        return;
       }
-    } catch (err) {
-      console.error('Lỗi khi đăng tin tuyển dụng:', err);
-      alert(err.message);
-    }
-  });
-}
+
+      const data = {
+        idDuAn: currentProject.idDuAn,
+        tieuDe: document.getElementById('recruitmentTitle').value.trim(),
+        yeuCau: document.getElementById('recruitmentRequirements').value.trim(),
+        hanNop: document.getElementById('recruitmentDeadline').value || null,
+        trangThai: document.getElementById('recruitmentStatus').value
+      };
+
+      try {
+        await createRecruitment(data);
+        alert('Đăng tin tuyển dụng thành công!');
+        closeModal('recruitmentModal');
+        formCreateRecruitment.reset();
+
+        // Reload lại thông tin dự án hiện tại
+        if (typeof selectProject === 'function') {
+          selectProject(currentProject.idDuAn);
+        }
+      } catch (err) {
+        console.error('Lỗi khi đăng tin tuyển dụng:', err);
+        alert(err.message);
+      }
+    });
+  }
 });
 function getRoleLabel(role) {
   switch (role) {
@@ -933,7 +942,7 @@ function getRoleLabel(role) {
 let searchTimeout = null;
 
 // Lắng nghe ô tìm kiếm UserName
-document.getElementById('searchUserName')?.addEventListener('input', function(e) {
+document.getElementById('searchUserName')?.addEventListener('input', function (e) {
   const keyword = e.target.value.trim();
   const resultsContainer = document.getElementById('userSearchResults');
   const hiddenInput = document.getElementById('memberUserId');
@@ -954,10 +963,10 @@ document.getElementById('searchUserName')?.addEventListener('input', function(e)
       if (!res.ok) return;
 
       const users = await res.json();
-      
+
       // Lọc bỏ những người đã là thành viên trong dự án hiện tại
-      const existingIds = (currentProject && currentProject.thanhVien) 
-        ? currentProject.thanhVien.map(m => Number(m.idUser)) 
+      const existingIds = (currentProject && currentProject.thanhVien)
+        ? currentProject.thanhVien.map(m => Number(m.idUser))
         : [];
       const filteredUsers = users.filter(u => !existingIds.includes(Number(u.idUser)));
 
@@ -979,7 +988,7 @@ document.getElementById('searchUserName')?.addEventListener('input', function(e)
 });
 
 // Xử lý sự kiện click chọn một người dùng trong danh sách gợi ý
-document.getElementById('userSearchResults')?.addEventListener('click', function(e) {
+document.getElementById('userSearchResults')?.addEventListener('click', function (e) {
   const item = e.target.closest('.search-item');
   if (!item) return;
 
@@ -995,24 +1004,24 @@ document.getElementById('userSearchResults')?.addEventListener('click', function
 });
 
 // Click ra ngoài thì ẩn dropdown
-document.addEventListener('click', function(e) {
+document.addEventListener('click', function (e) {
   const container = document.querySelector('.user-search-container');
   if (container && !container.contains(e.target)) {
     const resultsContainer = document.getElementById('userSearchResults');
     if (resultsContainer) resultsContainer.style.display = 'none';
   }
-}); 
+});
 // 1. Click ra ngoài container tìm kiếm thì ẩn dropdown gợi ý
 document.addEventListener('click', (e) => {
   const container = document.querySelector('.user-search-container');
   const resultsContainer = document.getElementById('userSearchResults');
-  
+
   if (container && !container.contains(e.target) && resultsContainer) {
     resultsContainer.style.display = 'none';
   }
 });
 // Hàm mở Modal tạo Task
-window.openCreateTaskModal = function() {
+window.openCreateTaskModal = function () {
   if (!currentProject) {
     alert('Vui lòng chọn dự án trước!');
     return;

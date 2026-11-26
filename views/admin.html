@@ -4,22 +4,27 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quản trị - Switch</title>
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/social.css">
+  <link rel="stylesheet" href="/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body>
   <nav class="navbar">
-    <div class="container navbar-inner">
+    <div class="container container-xxl">
       <a class="navbar-brand" href="/">Switch</a>
-      <button class="navbar-toggle" id="menuToggle" type="button" aria-label="Mở menu">☰</button>
-      <ul class="navbar-menu" id="menu">
-        <li><a class="nav-link time-font" href="/">Trang chủ</a></li>
-        <li><a class="nav-link time-font" href="/friends.html">Bạn bè</a></li>
-        <li><a class="nav-link time-font" href="/chat.html">Tin nhắn</a></li>
-        <li><a class="nav-link time-font" href="/duan.html">WorkSpaces</a></li>
-        <li><a class="nav-link time-font" href="#" id="btnLogout">Đăng xuất</a></li>
-        <li><a class="nav-link time-font" href="/account.html" id="btnAccount">Tài khoản</a></li>
-      </ul>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      <div class="collapse navbar-collapse" id="mainNavbar">
+          <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-center">
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/">Trang chủ</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/friends.html">Bạn bè</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/chat.html">Tin nhắn</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/duan.html">WorkSpaces</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/pj_detail.html">My Projects</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold text-danger" href="#" id="btnLogout">Đăng xuất</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="#" id="btnAccount">Tài khoản</a></li>
+          </ul>
+        </div>
     </div>
   </nav>
 
@@ -48,5 +53,6 @@
   </main>
 
   <script type="module" src="/js/admin.js"></script>
+  <script type="module" src="/js/ui.js"></script>
 </body>
 </html>

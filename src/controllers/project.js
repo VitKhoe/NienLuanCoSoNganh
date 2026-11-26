@@ -40,7 +40,7 @@ async function requireProjectManager(idDuAn, idUser) {
 }
 export async function createProject(req, res) {
   const idUser = requireUser(req);
-  const data = await readObject(req) || await readJson(req);
+  const data = await readObject(req);
 
   const tenDuAn = cleanString(data.tenDuAn);
   const trangThai = cleanString(data.trangThai) || 'not_started';
@@ -137,17 +137,15 @@ export async function closeProject(req, res, params) {
   sendJson(res, 200, { message: 'Đã hoàn thành/đóng dự án' });
 }
 export async function getProjects(req, res) {
-  const idUser = requireUser(req);
+  requireUser(req);
 
   // Lấy danh sách dự án kèm vai trò của user
   const [rows] = await db.query(
     `SELECT d.idDuAn, d.tenDuAn, d.moTa, d.trangThai, d.ngayBD, d.ngayKT, d.idUserTao, h.userName
      FROM duan d
      LEFT JOIN user h ON d.idUserTao = h.idUser
-     ORDER BY d.created_at DESC`,
-    [idUser]
+     ORDER BY d.created_at DESC`
   );
-  // WHERE tv.idUser = ?
   sendJson(res, 200, rows);
 }
 export async function getProjectDetail(req, res, params) {

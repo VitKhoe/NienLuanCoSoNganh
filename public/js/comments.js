@@ -21,7 +21,7 @@ const SKELETON = `
     <div class="comment-form-row">
       <input type="text" data-role="input" maxlength="2000" placeholder="Viết bình luận..." autocomplete="off">
       <input type="file" data-role="image-input" accept="image/*" style="display: none;">
-      <button type="button" class="comment-btn-img" data-action="pick-image" title="Đính kèm ảnh">
+      <button type="button" class="btn comment-btn-img" data-action="pick-image" title="Đính kèm ảnh">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
           <circle cx="8.5" cy="8.5" r="1.5"></circle>
@@ -36,11 +36,25 @@ const part = (panel, role) => panel.querySelector(`[data-role="${role}"]`);
 
 // ---------- Hiển thị ----------
 
+function renderAvatar(avatar, name) {
+  const textContent = (name || '?').trim().charAt(0).toUpperCase();
+  // Chỉ tải ảnh khi là URL hợp lệ (http/https) hoặc đường dẫn uploads;
+  // bỏ qua tên file placeholder như "link_avatar_admin.jpg" để tránh lỗi 404.
+  if (!avatar || !/^(https?:\/\/|\/uploads\/)/i.test(avatar)) return;
+  try{
+    const img = '<img alt="Avatar" src="' + avatar + '">';
+    return img;
+  }catch (error){
+    return textContent;
+  }
+}
+
 function renderComment(comment, me, repliesHtml) {
+  const initial = renderAvatar(comment.avatar) || (comment.tenNguoiBinhLuan || '?').trim().charAt(0).toUpperCase() ;
   const own = me && comment.idUser === me.idUser;
   const ownButtons = own
-    ? `<button type="button" class="link-button" data-action="edit">Sửa</button>
-       <button type="button" class="link-button link-danger" data-action="delete">Xóa</button>`
+    ? `<button type="button" class="btn outline link-button" data-action="edit">Sửa</button>
+       <button type="button" class="btn outline link-button link-danger" data-action="delete">Xóa</button>`
     : '';
 
   const imageHtml = comment.hinhAnhUrl
@@ -54,19 +68,23 @@ function renderComment(comment, me, repliesHtml) {
     : '';
 
   return `
-    <li class="comment" data-id="${comment.idComment}">
+    <li class="comment" data-id="${comment.idComment}" style="list-style: none;">
       <div class="comment-body">
-        <strong class="comment-author">${escapeHtml(comment.tenNguoiBinhLuan)}</strong>
+        <div class="d-flex align-items-center gap-2 mb-1">
+  <div class="avatar" style="width: 32px; height: 32px; font-size: 13px;">${initial}</div>
+  <strong class="comment-author">${escapeHtml(comment.tenNguoiBinhLuan)}</strong>
+</div>
         ${textHtml}
         ${imageHtml}
         <div class="comment-meta">
           <small class="text-muted">${formatDateTime(comment.createdAt)}</small>
-          <button type="button" class="link-button" data-action="reply">Trả lời</button>
+          <button type="button" class="btn outline link-button" data-action="reply">Trả lời</button>
           ${ownButtons}
         </div>
       </div>
       ${repliesHtml ? `<ul class="comment-replies">${repliesHtml}</ul>` : ''}
-    </li>`;
+    </li>
+    <hr>`;
 }
 
 // Dựng danh sách phẳng từ server thành cây: bình luận trả lời nằm lồng trong bình luận gốc

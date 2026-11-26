@@ -81,9 +81,50 @@ export async function createPost(req, res) {
 
   } catch (error) {
     if (error instanceof HttpError) {
-      sendJson(res, error.statusCode, { message: error.message });
+      sendJson(res, error.status, { message: error.message });
     } else {
       console.error('Lỗi createPost:', error);
+      sendJson(res, 500, { message: 'Lỗi server nội bộ' });
+    }
+  }
+}
+export async function deletePost(req, res) {
+  try {
+    const idUser = requireUser(req);
+
+    const rawId = req.params?.id || req.url.split('?')[0].split('/').pop();
+    const idPost = Number(rawId);
+
+    if (!Number.isInteger(idPost) || idPost <= 0) {
+      throw new HttpError(400, 'ID bài viết không hợp lệ');
+    }
+
+    // 3. Kiểm tra bài viết có tồn tại không và lấy idUser của người tạo
+    const [rows] = await db.query(
+      'SELECT idUser FROM post WHERE idPost = ?', // Lưu ý: đổi 'idPost' thành 'id' nếu tên cột khóa chính bảng post của bạn là 'id'
+      [idPost]
+    );
+
+    if (rows.length === 0) {
+      throw new HttpError(404, 'Bài viết không tồn tại');
+    }
+    if (Number(rows[0].idUser) !== Number(idUser)) {
+      throw new HttpError(403, 'Bạn không có quyền xóa bài viết này');
+    }
+
+
+    await db.query('DELETE FROM post WHERE idPost = ?', [idPost]);
+
+    sendJson(res, 200, {
+      success: true,
+      message: 'Xóa bài viết thành công'
+    });
+
+  } catch (error) {
+    if (error instanceof HttpError) {
+      sendJson(res, error.status, { message: error.message });
+    } else {
+      console.error('Lỗi deletePost:', error);
       sendJson(res, 500, { message: 'Lỗi server nội bộ' });
     }
   }
@@ -374,8 +415,7 @@ export async function searchUsers(req, res, params) {
   const keyword = urlParams.get('q') || '';
 
   if (!keyword || keyword.trim() === '') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify([]));
+    return sendJson(res, 200, []);
   }
 
   try {
@@ -388,11 +428,9 @@ export async function searchUsers(req, res, params) {
       [searchTerm, searchTerm]
     );
 
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify(users));
+    return sendJson(res, 200, users);
   } catch (err) {
     console.error('Lỗi searchUsers:', err);
-    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Lỗi server khi tìm kiếm' }));
+    return sendJson(res, 500, { message: 'Lỗi server khi tìm kiếm' });
   }
 }

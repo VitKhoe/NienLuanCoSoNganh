@@ -113,15 +113,15 @@ async function renderMessage(message) {
           <span><strong>Yêu cầu tham gia dự án</strong></span>
         </div>
         <div class="request-body">
-          <div class="project-title">📁 ${escapeHtml(data.tenDuAn)}</div>
+          <div class="project-title">${escapeHtml(data.tenDuAn)}</div>
         </div>
         <div class="request-actions">
           ${own 
             ? `<span class="request-status pending">${isMember ? "Bạn đã là thành viên" :"⏳ Đã gửi yêu cầu (Đang chờ duyệt)"}</span>`
-            : `<button class="btn-accept" onclick="handleAcceptJoin(${data.idDuAn}, ${message.idUser}, ${message.idMessage})">
+            : `<button class="btn btn-accept btn-outline-success" onclick="handleAcceptJoin(${data.idDuAn}, ${message.idUser}, ${message.idMessage})">
                  ✓ Đồng ý
                </button>
-               <button class="btn-reject" onclick="handleRejectJoin(${data.idDuAn}, ${message.idUser}, ${message.idMessage}, '${escapeHtml(data.tenDuAn)}')">
+               <button class="btn btn-reject btn-outline-danger" onclick="handleRejectJoin(${data.idDuAn}, ${message.idUser}, ${message.idMessage}, '${escapeHtml(data.tenDuAn)}')">
                  ✕ Từ chối
                </button>`
           }

@@ -319,7 +319,7 @@ export async function unMark(idPost){
 }
 
 export async function createProjectNon_TT(data) {
-  const response = await request('/api/projects-nontintuyen', {
+  const response = await request('/api/projects', {
     method: 'POST',
     body: JSON.stringify(data)
   });

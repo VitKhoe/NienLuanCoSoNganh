@@ -20,22 +20,18 @@ export async function addProjectDocument(req, res, params) {
     const idDuAn = params.id;
     const userId = requireUser(req);
     if (!userId) {
-      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify({ message: 'Người dùng chưa đăng nhập' }));
+      return sendJson(res, 401, { message: 'Người dùng chưa đăng nhập' });
     }
 
     const { so_ky_hieu, tieu_de, drive_url, ghi_chu } = await readObject(req);
-    //console.log('Dữ liệu nhận được:', readObject(req));
     if (!tieu_de || !drive_url) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify({ message: 'Vui lòng nhập tiêu đề và đường dẫn Google Drive' }));
+      return sendJson(res, 400, { message: 'Vui lòng nhập tiêu đề và đường dẫn Google Drive' });
     }
 
     const cleanUrl = drive_url.trim();
     const isGoogleDriveUrl = /^https:\/\/(drive|docs)\.google\.com\/.+/i.test(cleanUrl);
     if (!isGoogleDriveUrl) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify({ message: 'Link không hợp lệ. Vui lòng dùng link từ drive.google.com hoặc docs.google.com' }));
+      return sendJson(res, 400, { message: 'Link không hợp lệ. Vui lòng dùng link từ drive.google.com hoặc docs.google.com' });
     }
 
     const loaiTaiLieu = detectGoogleDriveType(cleanUrl);
@@ -46,21 +42,19 @@ export async function addProjectDocument(req, res, params) {
       [Number(userId), Number(idDuAn), so_ky_hieu || null, tieu_de.trim(), cleanUrl, loaiTaiLieu, ghi_chu || null]
     );
 
-    res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({
+    return sendJson(res, 201, {
       success: true,
       message: 'Đã gắn văn kiện Google Drive vào dự án',
       data: {
         van_kien_id: result.insertId,
         loai_tai_lieu: loaiTaiLieu
       }
-    }));
+    });
 
   } catch (error) {
     console.error('Lỗi thêm văn kiện Drive:', error);
     if (!res.headersSent) {
-      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify({ message: 'Lỗi máy chủ nội bộ' }));
+      return sendJson(res, 500, { message: 'Lỗi máy chủ nội bộ' });
     }
   }
 }
@@ -89,14 +83,12 @@ export async function getProjectDocuments(req, res, params) {
       [Number(idDuAn)]
     );
 
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ success: true, data: rows }));
+    return sendJson(res, 200, { success: true, data: rows });
 
   } catch (error) {
     console.error('Lỗi lấy danh sách văn kiện:', error);
     if (!res.headersSent) {
-      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify({ message: 'Lỗi máy chủ nội bộ' }));
+      return sendJson(res, 500, { message: 'Lỗi máy chủ nội bộ' });
     }
   }
 }
@@ -113,8 +105,7 @@ export async function uploadProjectFile(req, res, params) {
   const idDuAn = toId(params.id, 'ID dự án không hợp lệ');
   const parsed = await parseMultipart(req);
   if (!parsed.fileBuffer || parsed.fileBuffer.length === 0) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Không tìm thấy file' }));
+    return sendJson(res, 400, { message: 'Không tìm thấy file' });
   }
   const ext = path.extname(parsed.fileName).toLowerCase();
   const uploadDir = path.join(process.cwd(), 'uploads', 'files');
@@ -123,8 +114,7 @@ export async function uploadProjectFile(req, res, params) {
   await fs.promises.writeFile(path.join(uploadDir, stored), parsed.fileBuffer);
   const url = `/uploads/files/${stored}`;
   const [r] = await db.query('INSERT INTO file (idDuAn, tenFile, urlTruyCap, loaiFile) VALUES (?, ?, ?, ?)', [idDuAn, parsed.fileName || stored, url, ext.replace('.', '') || null]);
-  res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-  return res.end(JSON.stringify({ success: true, idFile: r.insertId, url }));
+  return sendJson(res, 201, { success: true, idFile: r.insertId, url });
 }
 
 export function serveProjectFile(req, res, params) {

@@ -19,9 +19,9 @@ const CAP_DO_LABELS = {
 };
 
 const TRANG_THAI_DUYET_LABELS = {
-  cho_duyet: '⏳ Chờ duyệt',
-  hop_le: '✅ Hợp lệ',
-  tu_choi: '❌ Từ chối'
+  cho_duyet: 'Chờ duyệt',
+  hop_le: 'Hợp lệ',
+  tu_choi: 'Từ chối'
 };
 
 let editingCertId = null;

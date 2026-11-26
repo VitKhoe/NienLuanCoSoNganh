@@ -1,7 +1,7 @@
 // Hàm giao diện dùng chung: escape HTML, định dạng ngày, modal, menu
 
 // ---------- Tiện ích ----------
-
+import * as bootstrap from './bootstrap.bundle.min.js'
 // Ngăn lỗ hổng XSS khi chèn chuỗi người dùng nhập vào HTML
 export function escapeHtml(text) {
   if (!text) return '';
@@ -40,17 +40,37 @@ export function showMessage(element, text, type = 'error') {
 export function openModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
+  if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+    const bsModal = bootstrap.Modal.getInstance(modal);
+    if (bsModal) {
+      bsModal.show();
+      return;
+    }
+    new bootstrap.Modal(modal).show();
+    return;
+  }
+
   modal.hidden = false;
-  modal.classList.add('is-open');
+  modal.classList.add('is-open', 'show');
   modal.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('modal-open');
 }
 
 export function closeModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
+
+  // Nếu là Bootstrap 5 Modal, dùng API của Bootstrap để đóng
+  if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+    const bsModal = bootstrap.Modal.getInstance(modal);
+    if (bsModal) {
+      bsModal.hide();
+    }
+  }
+
+  // Fallback: custom modal
   modal.hidden = true;
-  modal.classList.remove('is-open');
+  modal.classList.remove('is-open', 'show');
+  document.querySelectorAll('.modal-backdrop').forEach((b) => b.remove());
   modal.setAttribute('aria-hidden', 'true');
 
   // Hết modal nào đang mở thì cho phép cuộn trang lại
@@ -76,6 +96,11 @@ export function initModals() {
       return;
     }
     // Bấm ra vùng nền tối bên ngoài hộp thoại thì đóng
+    const bsDismiss = e.target.closest('[data-bs-dismiss]');
+    if (bsDismiss) {
+      const m = bsDismiss.closest('.modal');
+      if (m) { closeModal(m.id); return; }
+    }
     if (e.target.classList.contains('modal')) {
       closeModal(e.target.id);
     }
@@ -94,5 +119,8 @@ export function initMenu() {
   const menu = document.getElementById('menu');
   if (!toggle || !menu) return;
 
-  toggle.addEventListener('click', () => menu.classList.toggle('is-open'));
+  toggle.addEventListener('click', () => {
+    const isOpen = menu.classList.toggle('show');
+    toggle.setAttribute('aria-expanded', String(isOpen));
+  });
 }

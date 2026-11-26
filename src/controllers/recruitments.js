@@ -7,8 +7,8 @@ export async function createProjectRecruitments(req, res, params) {
   // 1. Lấy idDuAn từ URL param (:id)
   const idDuAn = params.id;
   
-  // 2. Lấy idUser của người đăng (từ session / auth header)
-  const currentUserId = req.user?.idUser || req.session?.userId || req.currentUserId; 
+  // 2. Lấy idUser của người đăng từ session (thay vì req.user/req.session không tồn tại)
+  const idUser = requireUser(req);
 
   // 3. Lấy body đã được parse JSON
   const data = await readJson(req); 
@@ -16,13 +16,11 @@ export async function createProjectRecruitments(req, res, params) {
 
   // 4. Kiểm tra các trường dữ liệu bắt buộc theo DB schema
   if (!idDuAn) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Thiếu thông tin idDuAn' }));
+    return sendJson(res, 400, { message: 'Thiếu thông tin idDuAn' });
   }
 
   if (!tieuDe || !tieuDe.trim() || !yeuCau || !yeuCau.trim()) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Tiêu đề và yêu cầu công việc không được để trống' }));
+    return sendJson(res, 400, { message: 'Tiêu đề và yêu cầu công việc không được để trống' });
   }
 
   try {
@@ -31,7 +29,7 @@ export async function createProjectRecruitments(req, res, params) {
       `INSERT INTO tintuyendung (idUser, idDuAn, tieuDe, yeuCau, hanNop, trangThai) 
        VALUES (?, ?, ?, ?, ?, ?)`,
       [
-        Number(requireUser(req)), 
+        idUser, 
         Number(idDuAn),
         tieuDe.trim(),
         yeuCau.trim(),
@@ -40,17 +38,15 @@ export async function createProjectRecruitments(req, res, params) {
       ]
     );
 
-    res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({
+    return sendJson(res, 201, {
       success: true,
       message: 'Tạo tin tuyển dụng thành công',
       idTinTuyen: result.insertId
-    }));
+    });
 
   } catch (err) {
     console.error('Lỗi createProjectRecruitments:', err);
-    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Lỗi máy chủ khi tạo tin tuyển dụng' }));
+    return sendJson(res, 500, { message: 'Lỗi máy chủ khi tạo tin tuyển dụng' });
   }
 }
 

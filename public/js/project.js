@@ -4,6 +4,7 @@ import { initModals } from './ui.js';
 import { initNavbar } from './navbar.js';
 import { ensureLoggedIn , getProjectDetail} from './api.js';
 import { fetchProjects, createProjectNon_TT} from './api.js';
+
 // import { getProjectDetail } from './project-detail.js'; // Hàm hiển thị chi tiết (nếu có)
 
 let allProjects = []; // Lưu trữ danh sách gốc để hỗ trợ tìm kiếm client-side
@@ -63,7 +64,6 @@ export function initProjectForm(idEl) {
       ngayKT: getValue('ngayKT') || null,
       trangThai: getValue('trangThai')
     };
-    console.log('Dữ liệu gửi đi:', payload);
     try {
       await createProjectNon_TT(payload);
       alert('Tạo dự án và đăng tin tuyển dụng thành công!');
@@ -95,8 +95,8 @@ export async function renderProjectList(projects) {
   projectListEl.innerHTML = projects.map(p => `
     <li class="project-item" data-id="${p.idDuAn}">
       <div class="project-item-header">
-        <h4 class="project-title">${escapeHtml(p.tenDuAn)}</h4>
-        <span class="badge badge-${p.trangThai}">
+        <span class="project-title bold-title">${escapeHtml(p.tenDuAn)}</span>
+        <span class="aline-r badge badge-${p.trangThai}">
           ${statusLabels[p.trangThai] || p.trangThai}
         </span>
       </div>
@@ -162,15 +162,23 @@ export function renderProjectDetail(projectData) {
   const membersHtml = members.length > 0 
     ? members.map(m => {
         const roleLabel = m.vaiTro === 'quan_ly' ? 'Quản lý' : (m.vaiTro === 'nhan_vien' ? 'Nhân viên' : 'Khách');
-        const avatarUrl = m.avatar || '/assets/default-avatar.png';
+        const avatarUrl = m.avatar;
+        let iner = `<span class="member-name">${(m.tenThanhVien || '?').trim().charAt(0).toUpperCase()}</span>`
+        if (avatarUrl != null){
+          iner = `<img src="${avatarUrl}" alt="${m.tenThanhVien}" class="member-avatar" />`
+        }
         return `
           <li class="member-item">
-            <div class="member-info">
-              <img src="${avatarUrl}" alt="${m.tenThanhVien}" class="member-avatar" />
+            <div class="member-info" style="display:flex">
+             <div class="avatar">
+              ${iner}
+              
+             </div>
               <span class="member-name">${m.tenThanhVien}</span>
             </div>
             <span class="member-role badge badge-${m.vaiTro}">${roleLabel}</span>
           </li>
+          <hr>
         `;
       }).join('')
     : '<li>Chưa có thành viên nào</li>';
@@ -276,10 +284,13 @@ export async function initProjectModule() {
     projectDetail.addEventListener('click', async (e) => {
       const projectItem = e.target.closest('.project-item');
       if (!projectItem) return;
+      projectDetail.querySelectorAll('.project-item').forEach((item) => {
+        item.classList.remove('is-active');
+      });
+      projectItem.classList.add('is-active');
       const projectId = projectItem.dataset.id;
       const projectData = await getProjectDetail(projectId);
       if(!projectData) return;
-      console.log('Chi tiết dự án:', projectData);
       renderProjectDetail(projectData);
     });
 

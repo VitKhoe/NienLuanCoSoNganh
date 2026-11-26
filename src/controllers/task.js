@@ -8,14 +8,13 @@ import db from '../models/db.js';
 export async function createTask(req, res, params) {
   // Lấy dữ liệu gửi lên từ jsonRequest
   const data = await readJson(req);
-  const currentUserId = requireUser(req);
+  const idUser = requireUser(req);
 
   const { idDuAn, tenTask, moTa, deadLine, trangThai, uuTien } = data || {};
 
   // 1. Kiểm tra ràng buộc bắt buộc (idDuAn và tenTask)
   if (!idDuAn || !tenTask || !tenTask.trim()) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Thiếu thông tin idDuAn hoặc tenTask' }));
+    return sendJson(res, 400, { message: 'Thiếu thông tin idDuAn hoặc tenTask' });
   }
 
   try {
@@ -34,17 +33,15 @@ export async function createTask(req, res, params) {
     );
 
     await logActivity(idUser, `Tạo công việc "${tenTask.trim()}"`, Number(idDuAn));
-    res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ 
+    return sendJson(res, 201, { 
       success: true, 
       message: 'Tạo công việc thành công',
       idTask: result.insertId 
-    }));
+    });
 
   } catch (err) {
     console.error('Lỗi createTask:', err);
-    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Lỗi máy chủ khi tạo công việc' }));
+    return sendJson(res, 500, { message: 'Lỗi máy chủ khi tạo công việc' });
   }
 }
 export async function getTasksByProject(req, res, params) {
@@ -52,8 +49,7 @@ export async function getTasksByProject(req, res, params) {
   const idDuAn = urlParams.get('idDuAn');
 
   if (!idDuAn) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Thiếu tham số idDuAn' }));
+    return sendJson(res, 400, { message: 'Thiếu tham số idDuAn' });
   }
 
   try {
@@ -76,12 +72,10 @@ export async function getTasksByProject(req, res, params) {
       assignedUsers: t.assignedUsers ? t.assignedUsers.split(',').map(Number) : []
     }));
 
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify(tasks));
+    return sendJson(res, 200, tasks);
   } catch (err) {
     console.error('Lỗi getTasksByProject:', err);
-    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Lỗi máy chủ khi lấy danh sách công việc' }));
+    return sendJson(res, 500, { message: 'Lỗi máy chủ khi lấy danh sách công việc' });
   }
 }
 export async function getProjectTasks(req, res, params) {
@@ -89,8 +83,7 @@ export async function getProjectTasks(req, res, params) {
   const idDuAn = params.id; 
 
   if (!idDuAn) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Thiếu ID dự án' }));
+    return sendJson(res, 400, { message: 'Thiếu ID dự án' });
   }
 
   try {
@@ -128,12 +121,10 @@ export async function getProjectTasks(req, res, params) {
       assignedUsers: t.phanCongData ? JSON.parse(`[${t.phanCongData}]`) : null
     }));
 
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify(tasks));
+    return sendJson(res, 200, tasks);
   } catch (err) {
     console.error('Lỗi getProjectTasks:', err);
-    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Lỗi máy chủ khi lấy danh sách công việc' }));
+    return sendJson(res, 500, { message: 'Lỗi máy chủ khi lấy danh sách công việc' });
   }
 }
 
@@ -246,8 +237,7 @@ export async function uploadTaskFile(req, res, params) {
   await assertTaskMember(idTask, idUser);
   const parsed = await parseMultipart(req);
   if (!parsed.fileBuffer || parsed.fileBuffer.length === 0) {
-    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end(JSON.stringify({ message: 'Không tìm thấy file' }));
+    return sendJson(res, 400, { message: 'Không tìm thấy file' });
   }
   const ext = path.extname(parsed.fileName).toLowerCase() || '.bin';
   const uploadDir = path.join(process.cwd(), 'uploads', 'tasks');
@@ -256,8 +246,7 @@ export async function uploadTaskFile(req, res, params) {
   await fs.promises.writeFile(path.join(uploadDir, stored), parsed.fileBuffer);
   const url = `/uploads/tasks/${stored}`;
   const [r] = await db.query('INSERT INTO task_file (idTask, idUser, tenFile, url) VALUES (?, ?, ?, ?)', [idTask, idUser, parsed.fileName || stored, url]);
-  res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' });
-  return res.end(JSON.stringify({ success: true, idTaskFile: r.insertId, url }));
+  return sendJson(res, 201, { success: true, idTaskFile: r.insertId, url });
 }
 
 // 30. Nhắc nhở deadline -> tạo thông báo cho người được phân công

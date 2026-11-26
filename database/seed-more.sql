@@ -92,7 +92,7 @@ INSERT IGNORE INTO comment (idComment, idPost, idUser, noiDung) VALUES
 (100, 100, 102, 'Để em giới thiệu cho bạn cùng lớp nha!'),
 (101, 101, 103, 'Chạy ổn rồi, chúc mừng nha!');
 
-INSERT IGNORE INTO likepost (idLike, idPost, idUser) VALUES
+INSERT IGNORE INTO `Likepost` (idLike, idPost, idUser) VALUES
 (100, 100, 101),
 (101, 100, 102),
 (102, 101, 106);

@@ -1,167 +1,174 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My First Node.js App</title>
+    <title>Switch — Trang chủ</title>
 
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/social.css">
-
-    <!-- <link rel="stylesheet" href="/bootstrap.min.css"> -->
-    <!-- <script src="/bootstrap.bundle.js"></script> -->
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/theme.css">
   </head>
   <body>
 
-    <!-- ===== Thanh điều hướng ===== -->
-    <nav class="navbar">
-      <div class="container navbar-inner">
-        <a class="navbar-brand" href="#">Switch</a>
+    <!-- ===== Thanh điều hướng (Bootstrap 5 Navbar) ===== -->
+    <nav
+      class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm sticky-top">
+      <div class="container container-xxl">
+        <a
+          class="navbar-brand fw-bold d-flex align-items-center gap-2 text-decoration-none"
+          href="/">
 
-        <button class="navbar-toggle" id="menuToggle" type="button"
-          aria-label="Mở menu">☰</button>
-
-        <ul class="navbar-menu" id="menu">
-          <li><a class="nav-link time-font is-current" href="/">Trang chủ</a></li>
-          <li><a class="nav-link time-font" href="/friends.html">Bạn bè</a></li>
-          <li><a class="nav-link time-font" href="/chat.html">Tin nhắn</a></li>
-          <li><a class="nav-link time-font" href="/duan.html">WorkSpaces</a></li>
-          <li><a class="nav-link time-font" href="/pj_detail.html">My Projects</a></li>
-          <li><a class="nav-link time-font" href="#" id="btnLogout">Đăng xuất</a></li>
-          <li><a class="nav-link time-font" href="#" id="btnAccount">Tài khoản</a></li>
-        </ul>
+          Switch
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+          data-bs-target="#mainNavbar" aria-controls="mainNavbar"
+          aria-expanded="false" aria-label="Mở menu">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNavbar">
+          <ul class="navbar-nav 
+          ms-auto mb-2 mb-lg-0 align-items-center">
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/">Trang
+                chủ</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/friends.html">Bạn bè</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/chat.html">Tin nhắn</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/duan.html">WorkSpaces</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/pj_detail.html">My Projects</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold text-danger"
+                href="#" id="btnLogout">Đăng xuất</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="#"
+                id="btnAccount">Tài khoản</a></li>
+          </ul>
+        </div>
       </div>
     </nav>
 
     <!-- ===== Nội dung chính (dữ liệu được load động bằng JS) ===== -->
-    <main class="container">
+    <main class="container container-xxl py-5 main-content">
+      <div
+        class="card composer border-light-subtle shadow-sm rounded-4 p-4 mb-4">
+        <div class="card-body">
+          <div class="composer-row">
+            <div class="avatar" id="composerAvatar">?</div>
+            <button type="button" class="composer-input"
+              data-modal-open="createPostModal">
+              Chia sẻ suy nghĩ, tiến độ công việc...
+            </button>
+          </div>
+          <div class="composer-actions">
+            <button type="button" class="btn btn-primary"
+              data-modal-open="createPostModal">
+              Tạo bài viết
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <div id="postLoading" class="text-center py-4" hidden>
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Đang tải...</span>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div id="postEmpty" class="text-center py-5" hidden>
+        <div class="display-4 mb-3">📭</div>
+        <h3 class="fs-5 text-body-secondary">Chưa có bài viết nào</h3>
+        <p class="text-muted">Hãy tạo bài viết đầu tiên để bắt đầu chia sẻ.</p>
+      </div>
+
       <section id="postContainer" class="feed"></section>
     </main>
 
-    <!-- ===== Nút tròn (+) mở menu tạo mới ===== -->
+    <!-- ===== Nút tròn (+) mở tạo bài viết ===== -->
     <div class="fab">
       <div class="fab-options">
-        <button type="button" class="fab-option" data-modal-open="createPostModal">
+        <button type="button" class="fab-option"
+          data-modal-open="createPostModal">
           Tạo bài viết
         </button>
-        <!-- <button type="button" class="fab-option" data-modal-open="createProjectModal">
-          Tạo dự án
-        </button> -->
       </div>
-
-      <button type="button" class="fab-main" aria-label="Tạo mới">
+      <button type="button" class="fab-main" aria-label="Tạo mới"
+        onclick="this.closest('.fab').classList.toggle('open')">
         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"
           fill="currentColor" viewBox="0 0 16 16">
-          <path d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2z" />
+          <path
+            d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2z" />
         </svg>
       </button>
     </div>
 
-    <!-- ===== Modal tạo bài viết (bảng Post) ===== -->
-    <div class="modal" id="createPostModal" aria-hidden="true">
-      <div class="modal-dialog">
-        <div class="modal-header">
-          <h5 class="modal-title">Tạo bài viết</h5>
-          <button type="button" class="modal-close" data-modal-close
-            aria-label="Đóng">&times;</button>
+    <!-- ===== Modal tạo bài viết (Bootstrap 5 Modal) ===== -->
+    <div class="modal fade" id="createPostModal" tabindex="-1"
+      aria-labelledby="createPostModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-light-subtle shadow-sm rounded-4">
+          <div class="modal-header border-light-subtle">
+            <h5 class="modal-title fw-semibold" id="createPostModalLabel">Tạo
+              bài viết</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"
+              aria-label="Đóng"
+              onclick="closeModal('createPostModal')"></button>
+          </div>
+          <form id="formCreatePost">
+            <div class="modal-body">
+              <div class="mb-3">
+                <label for="noiDung" class="form-label fw-semibold">Nội dung
+                  <span class="required text-danger">*</span></label>
+                <textarea id="noiDung" class="form-control" rows="4"
+                  placeholder="Bạn đang nghĩ gì?" required></textarea>
+                <div class="invalid-feedback">Vui lòng nhập nội dung bài
+                  viết.</div>
+              </div>
+              <div class="mb-3">
+                <label for="hinhAnhUrl" class="form-label fw-semibold">Đính kèm
+                  ảnh (có thể chọn nhiều)</label>
+                <input type="file" id="hinhAnhUrl" class="form-control"
+                  accept="image/*" multiple>
+                <div id="previewImages"
+                  class="d-flex flex-wrap gap-2 mt-2"></div>
+              </div>
+            </div>
+            <div class="modal-footer border-light-subtle">
+              <button type="button" class="btn btn-secondary"
+                data-bs-dismiss="modal">Hủy</button>
+              <button type="submit" class="btn btn-primary">Đăng bài</button>
+            </div>
+          </form>
         </div>
-
-        <form id="formCreatePost">
-          <div class="modal-body">
-            <div class="form-group">
-              <label for="noiDung">Nội dung <span class="required">*</span></label>
-              <textarea id="noiDung" rows="4" placeholder="Bạn đang nghĩ gì?"></textarea>
-            </div>
-            <div class="form-group">
-              <label for="hinhAnhUrl">Hình ảnh</label>
-              <input type="file" id="hinhAnhUrl" accept="image/*" multiple>
-              <div id="previewImages" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;"></div>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-modal-close>Hủy</button>
-            <button type="submit" class="btn btn-primary">Đăng bài</button>
-          </div>
-        </form>
       </div>
     </div>
 
-    <!-- ===== Modal tạo dự án + tin tuyển dụng (bảng DuAn, TinTuyenDung) ===== -->
-    <!-- <div class="modal" id="createProjectModal" aria-hidden="true">
-      <div class="modal-dialog modal-lg">
-        <div class="modal-header">
-          <h5 class="modal-title">Tạo dự án &amp; Tin tuyển dụng</h5>
-          <button type="button" class="modal-close" data-modal-close
-            aria-label="Đóng">&times;</button>
+    <!-- ===== Modal tạo dự án (Bị tắt tạm thời, giữ nguyên) ===== -->
+    <!-- <div class="modal" id="createProjectModal" aria-hidden="true"> ... </div> -->
+    <div class="modal fade" id="imageLightboxModal" tabindex="-1"
+      aria-labelledby="imageLightboxModalLabel" aria-hidden="true">
+      <!-- Bỏ modal-lg để khung modal gọn gàng, vừa mắt -->
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-light-subtle shadow-sm rounded-4">
+          <div class="modal-header border-light-subtle py-2 px-3">
+            <h6 class="modal-title fw-semibold m-0"
+              id="imageLightboxModalLabel">Xem ảnh</h6>
+            <!-- Nút X chuẩn Bootstrap 5 -->
+            <button type="button" class="btn-close" data-bs-dismiss="modal"
+              aria-label="Đóng"
+              onclick="closeModal('imageLightboxModal')"></button>
+          </div>
+          <div class="modal-body text-center p-3">
+            <!-- Giới hạn chiều cao tối đa 65vh để ảnh luôn vừa khung nhìn -->
+            <img class="img-fluid rounded-3" id="lightboxImage"
+              style="max-height: 65vh; width: auto; object-fit: contain;"
+              alt="Ảnh phóng to" src>
+          </div>
         </div>
-
-        <form id="formCreateProject">
-          <div class="modal-body">
-
-            <h6 class="section-title section-title-project">1. Thông tin dự án</h6>
-
-            <div class="form-group">
-              <label for="tenDuAn">Tên dự án <span class="required">*</span></label>
-              <input type="text" id="tenDuAn"
-                placeholder="VD: Phân loại ảnh X-quang COVID-19" required>
-            </div>
-
-            <div class="form-group">
-              <label for="moTa">Mô tả dự án</label>
-              <textarea id="moTa" rows="2" placeholder="Mô tả mục tiêu dự án..."></textarea>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="ngayBD">Ngày bắt đầu</label>
-                <input type="date" id="ngayBD">
-              </div>
-              <div class="form-group">
-                <label for="ngayKT">Ngày kết thúc</label>
-                <input type="date" id="ngayKT">
-              </div>
-              <div class="form-group">
-                <label for="trangThai">Trạng thái <span class="required">*</span></label>
-                <select id="trangThai">
-                  <option value="Chưa bắt đầu" selected>Chưa bắt đầu</option>
-                  <option value="Đang thực hiện">Đang thực hiện</option>
-                  <option value="Hoàn thành">Hoàn thành</option>
-                </select>
-              </div>
-            </div>
-
-            <hr class="form-divider">
-
-            <h6 class="section-title section-title-job">
-              2. Thông tin tin tuyển dụng (Đăng đồng thời lên tường)
-            </h6>
-
-            <div class="form-group">
-              <label for="tieuDeTuyenDung">Tiêu đề tin tuyển dụng</label>
-              <input type="text" id="tieuDeTuyenDung"
-                placeholder="Để trống sẽ tự động lấy theo tên dự án">
-            </div>
-
-            <div class="form-group">
-              <label for="yeuCauTuyenDung">Yêu cầu ứng viên</label>
-              <textarea id="yeuCauTuyenDung" rows="2"
-                placeholder="VD: Yêu cầu biết PyTorch, Python, kinh nghiệm xử lý ảnh..."></textarea>
-            </div>
-
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-modal-close>Hủy</button>
-            <button type="submit" class="btn btn-success">Tạo dự án &amp; Đăng tin</button>
-          </div>
-        </form>
       </div>
-    </div> -->
-    <div id="imageLightboxModal" class="lightbox-modal" hidden>
-  <span class="lightbox-close">&times;</span>
-  <img class="lightbox-content" id="lightboxImage" alt="Ảnh phóng to" />
-</div>
+    </div>
+
     <script type="module" src="/js/main.js"></script>
   </body>
 </html>

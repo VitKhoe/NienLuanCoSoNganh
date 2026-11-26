@@ -5,27 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quản lý Dự án - WorkSpaces</title>
 
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/social.css">
-    <link rel="stylesheet" href="/css/project.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/theme.css">
   </head>
   <body>
 
     <!-- ===== Thanh điều hướng ===== -->
-    <nav class="navbar">
-      <div class="container navbar-inner">
-        <a class="navbar-brand" href="#">Switch</a>
-        <button class="navbar-toggle" id="menuToggle" type="button" aria-label="Mở menu">☰</button>
-
-        <ul class="navbar-menu" id="menu">
-          <li><a class="nav-link time-font" href="/">Trang chủ</a></li>
-          <li><a class="nav-link time-font" href="/friends.html">Bạn bè</a></li>
-          <li><a class="nav-link time-font" href="/chat.html">Tin nhắn</a></li>
-          <li><a class="nav-link time-font" href="/duan.html">WorkSpaces</a></li>
-          <li><a class="nav-link time-font" href="/pj_detail.html">My Projects</a></li>
-          <li><a class="nav-link time-font" href="#" id="btnLogout">Đăng xuất</a></li>
-          <li><a class="nav-link time-font" href="#" id="btnAccount">Tài khoản</a></li>
-        </ul>
+    <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm sticky-top">
+      <div class="container container-xxl">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-decoration-none" href="/">
+          
+          Switch
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNavbar">
+          <ul class="navbar-nav 
+          ms-auto mb-2 mb-lg-0 align-items-center">
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/">Trang chủ</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/friends.html">Bạn bè</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/chat.html">Tin nhắn</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/duan.html">WorkSpaces</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/pj_detail.html">My Projects</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold text-danger" href="#" id="btnLogout">Đăng xuất</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="#" id="btnAccount">Tài khoản</a></li>
+          </ul>
+        </div>
       </div>
     </nav>
 
@@ -35,7 +41,7 @@
       <!-- Thanh tiêu đề & Nút tạo dự án -->
       <header class="project-header">
         <h2>Danh sách Dự án công khai</h2>
-        <button class="btn btn-primary" id="btnOpenCreateModal" data-modal-open="createProjectModal">+ Tạo dự án mới</button>
+        <button class="btn btn-primary project-btn" id="btnOpenCreateModal" data-modal-open="createProjectModal">+ Tạo dự án mới</button>
       </header>
 
       <div class="project-layout">
@@ -66,8 +72,8 @@
     <!-- ========================================================================= -->
     <!-- MODAL 1: TẠO / SỬA DỰ ÁN (Đã chuẩn hóa ID) -->
     <!-- ========================================================================= -->
-    <div class="modal" id="createProjectModal" hidden>
-      <div class="modal-dialog modal-lg">
+    <div class="modal fade " id="createProjectModal" hidden>
+      <div class="modal-dialog modal-lg modal-content">
         <div class="modal-header">
           <h5 class="modal-title" id="modalProjectTitle">Tạo dự án mới</h5>
           <button type="button" class="modal-close" aria-label="Đóng" data-modal-close="createProjectModal">&times;</button>

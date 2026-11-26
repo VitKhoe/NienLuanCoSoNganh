@@ -18,17 +18,27 @@ function viewAccount() {
 
 // Chuông thông báo (chèn vào navbar, dùng chung mọi trang)
 function injectNotificationBell() {
-  const nav = document.querySelector('.navbar-inner');
-  if (!nav || document.getElementById('notiBell')) return;
+  if (document.getElementById('notiBell')) return;
+  const inner = document.querySelector('.navbar-inner');
+  const bsNav = document.querySelector('.navbar-nav');
+  if (!inner && !bsNav) return;
 
   const bell = document.createElement('button');
   bell.type = 'button';
   bell.id = 'notiBell';
   bell.className = 'btn btn-outline';
   bell.title = 'Thông báo';
-  bell.innerHTML = '🔔 <span id="notiCount" class="badge" style="display:none;">0</span>';
+  bell.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span id="notiCount" style="display:none;"></span>`;
   bell.onclick = openNotifications;
-  nav.appendChild(bell);
+
+  if (inner) {
+    inner.appendChild(bell);
+  } else {
+    const li = document.createElement('li');
+    li.className = 'nav-item d-flex align-items-center ms-2';
+    li.appendChild(bell);
+    bsNav.appendChild(li);
+  }
 
   refreshUnread();
   setInterval(refreshUnread, 30000);
@@ -51,9 +61,9 @@ async function openNotifications() {
   modal.className = 'modal';
   modal.id = 'notiModal';
   modal.innerHTML = `
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">🔔 Thông báo</h5>
+        <h5 class="modal-title">Thông báo</h5>
         <button type="button" class="modal-close" onclick="this.closest('.modal').remove()">&times;</button>
       </div>
       <div class="modal-body" id="notiList" style="max-height:360px;overflow:auto;">Đang tải...</div>
@@ -103,14 +113,23 @@ async function injectAdminLink() {
   try {
     const user = await getCurrentUser();
     if (!user?.isAdmin) return;
-    const nav = document.querySelector('.navbar-inner');
-    if (!nav || document.getElementById('adminLink')) return;
+    if (document.getElementById('adminLink')) return;
+    const inner = document.querySelector('.navbar-inner');
+    const bsNav = document.querySelector('.navbar-nav');
+    if (!inner && !bsNav) return;
     const link = document.createElement('a');
     link.id = 'adminLink';
     link.className = 'btn btn-outline';
     link.href = '/admin.html';
     link.textContent = '⚙️ Quản trị';
-    nav.appendChild(link);
+    if (inner) {
+      inner.appendChild(link);
+    } else {
+      const li = document.createElement('li');
+      li.className = 'nav-item d-flex align-items-center ms-2';
+      li.appendChild(link);
+      bsNav.appendChild(li);
+    }
   } catch { /* chưa đăng nhập */ }
 }
 

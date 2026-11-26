@@ -60,7 +60,8 @@ function renderPerson(person, type) {
         <small class="text-muted">@${escapeHtml(person.userName)}</small>
       </div>
       <div class="person-actions">${buttons}</div>
-    </li>`;
+    </li>
+    <hr>`;
 }
 
 function render() {

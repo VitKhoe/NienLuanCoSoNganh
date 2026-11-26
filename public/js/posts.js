@@ -39,7 +39,7 @@ function toolsHtml(idUser) {
   let friendPart = `<button type="button" class="btn btn-outline-success btn-sm" data-action="add-friend">Kết bạn</button>`;
 
   if (relation === 'friend') {
-    friendPart = '<span class="badge">Bạn bè</span>';
+    friendPart = '<span class="badge d-inline-flex align-items-center justify-content-center lh-1 py-1r">Bạn bè</span>';
   } else if (relation === 'outgoing') {
     friendPart = `<button type="button" class="btn btn-outline-danger btn-sm" data-action="cancel-request">Hủy lời mời</button>`;
   } else if (relation === 'incoming') {
@@ -51,16 +51,13 @@ function toolsHtml(idUser) {
 }
 function renderAvatar(avatar, name) {
   const textContent = (name || '?').trim().charAt(0).toUpperCase();
-  console.log(avatar);
   // Chỉ tải ảnh khi là URL hợp lệ (http/https) hoặc đường dẫn uploads;
   // bỏ qua tên file placeholder như "link_avatar_admin.jpg" để tránh lỗi 404.
   if (!avatar || !/^(https?:\/\/|\/uploads\/)/i.test(avatar)) return;
   try{
     const img = '<img alt="Avatar" src="' + avatar + '">';
-    console.log(img);
     return img;
   }catch (error){
-    console.log("looix", error);
     return textContent;
   }
 }
@@ -73,6 +70,12 @@ function renderPost(post) {
   let initial = renderAvatar(avatarUrl) || (post.tenTacGia || '?').trim().charAt(0).toUpperCase() ;
   // 1. Render danh sách ảnh nếu mảng post.imageIds có dữ liệu
   let imagesHtml = '';
+  const isOwner = post.idUser == localStorage.getItem('currentUserId'); 
+  const deleteButtonHtml = isOwner
+    ? `<button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmDeletePost(${post.idPost})">
+         Xóa
+       </button>`
+    : '';
   if (Array.isArray(imageIds) && imageIds.length > 0) {
     const imgTags = imageIds.map(imageId => `
       <div class="post-img-item" style="flex: 1 1 calc(50% - 8px); max-width: 100%;">
@@ -80,7 +83,8 @@ function renderPost(post) {
           src="/uploads/posts/${imageId}" 
           alt="Ảnh bài viết" 
           class="post-img" 
-          loading="lazy"
+          loading="lazy" 
+          onclick="openImageModal(this.src)"
           style="width: 100%; height: auto; max-height: 400px; object-fit: cover; border-radius: 8px;" 
         />
       </div>
@@ -98,10 +102,12 @@ function renderPost(post) {
       <div class="card-body">
         <div class="post-header">
           <div class="avatar">${initial}</div>
+         
           <div class="post-meta">
             <h6 class="post-author">${escapeHtml(post.tenTacGia)}</h6>
             <small class="text-muted">${formatDateTime(post.createdAt)}</small>
           </div>
+           ${deleteButtonHtml}
           <div class="post-tools" data-role="tools">${toolsHtml(post.idUser)}</div>
         </div>
 
@@ -116,14 +122,14 @@ function renderPost(post) {
         </div>
 
         <div class="post-actions">
-          <button type="button" class="post-action ${post.daMark ? 'is-active' : ''}" data-action="mark">
+          <button type="button" class="btn outline post-action ${post.daMark ? 'is-active' : ''}" data-action="mark">
             <svg class="icon-bookmark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
             </svg>
             <span class="btn-text">${post.daMark ? 'Đã lưu' : 'Lưu'}</span>
           </button>
-          <button type="button" class="post-action ${post.daLike ? 'is-active' : ''}" data-action="like">${post.daLike ? 'Đã thích' : 'Thích'}</button>
-          <button type="button" class="post-action" data-action="comments">Bình luận</button>
+          <button type="button" class="btn outline post-action ${post.daLike ? 'is-active' : ''}" data-action="like">${post.daLike ? 'Đã thích' : 'Thích'}</button>
+          <button type="button" class="btn outline post-action" data-action="comments">Bình luận</button>
         </div>
 
         <div class="comments" data-role="comments" hidden></div>
@@ -347,7 +353,6 @@ export function initPostForm() {
       postResult = await postResult.json();
       }
       // Lấy idPost trả về từ response backend
-      console.log('Kết quả tạo bài viết:', postResult);
       const postId = postResult.idPost || postResult.idBaiViet || postResult.data?.idPost;
 
       if (!postId) {
@@ -376,9 +381,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const inputHinhAnh = document.getElementById('hinhAnhUrl');
   const previewContainer = document.getElementById('previewImages');
 
-  // Kiểm tra xem HTML có các ID này chưa để tránh lỗi
+  // Chỉ gắn sự kiện preview ảnh trên trang có form upload (tránh console.error trên các trang khác)
   if (!inputHinhAnh || !previewContainer) {
-    console.error("Lỗi: Không tìm thấy input 'hinhAnhUrl' hoặc div 'previewImages' trong HTML!");
     return;
   }
 
