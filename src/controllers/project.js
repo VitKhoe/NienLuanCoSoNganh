@@ -151,7 +151,7 @@ export async function getProjects(req, res) {
 export async function getProjectDetail(req, res, params) {
   const idDuAn = Number(params.id);
   await assertProjectExists(idDuAn);
-  const idUser = requireUser(req);
+ // const idUser = requireUser(req);
   const [projects] = await db.query(
     `SELECT d.*, 
             COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenNguoiTao,
@@ -159,20 +159,48 @@ export async function getProjectDetail(req, res, params) {
      FROM duan d
      JOIN user u ON u.idUser = d.idUserTao
      LEFT JOIN hoso h ON h.idUser = d.idUserTao
+
      WHERE d.idDuAn = ?`,
     [idDuAn]
   );
 
   const [members] = await db.query(
-    `SELECT tv.idUser, tv.vaiTro,
-            COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenThanhVien,
-            h.avatar
-     FROM thanhvienduan tv
-     JOIN user u ON u.idUser = tv.idUser
-     LEFT JOIN hoso h ON h.idUser = tv.idUser
-     WHERE tv.idDuAn = ?
-     ORDER BY FIELD(tv.vaiTro, 'quan_ly', 'nhan_vien', 'khach')`,
-    [idDuAn]
+    `SELECT 
+      tv.idUser, 
+      tv.vaiTro,
+      COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenThanhVien,
+      h.avatar,
+      (SELECT ROUND(AVG(dg.diem), 1)
+       FROM danhgia_thanhvien dg
+       WHERE dg.idDuAn = tv.idDuAn AND dg.idUserDuocDanhGia = tv.idUser) AS diemDanhGia,
+      (SELECT dg2.nhanXet
+       FROM danhgia_thanhvien dg2
+       WHERE dg2.idDuAn = tv.idDuAn AND dg2.idUserDuocDanhGia = tv.idUser
+       ORDER BY dg2.idNguoiDanhGia DESC LIMIT 1) AS nhanXetDanhGia,
+      COALESCE(
+        JSON_ARRAYAGG(
+          IF(kn.idKyNang IS NOT NULL,
+            JSON_OBJECT(
+              'idKyNang', kn.idKyNang,
+              'tenKyNang', kn.tenKyNang,
+              'nhomNganh', kn.nhomNganh,
+              'capDo', nskn.capDo,
+              'soNamKinhNghiem', nskn.soNamKinhNghiem
+            ),
+            NULL
+          )
+        ),
+        JSON_ARRAY()
+      ) AS kyNangRaw
+   FROM thanhvienduan tv
+   JOIN user u ON u.idUser = tv.idUser
+   LEFT JOIN hoso h ON h.idUser = tv.idUser
+   LEFT JOIN nhan_su_ky_nang nskn ON nskn.idUser = tv.idUser
+   LEFT JOIN ky_nang kn ON kn.idKyNang = nskn.idKyNang
+   WHERE tv.idDuAn = ?
+   GROUP BY tv.idUser, tv.vaiTro, h.HovaTen, u.userName, h.avatar
+   ORDER BY FIELD(tv.vaiTro, 'quan_ly', 'nhan_vien', 'khach')`,
+  [idDuAn]
   );
 
   sendJson(res, 200, {
@@ -263,8 +291,11 @@ export async function reviewMember(req, res, params) {
   }
 
   const data = await readObject(req);
-  const idUserDuocDanhGia = toId(data.idUserDuocDanhGia, 'Thành viên được đánh giá không hợp lệ');
-  const diem = Number(data.diem);
+  const idUserDuocDanhGia = toId(
+    data.idUserDuocDanhGia ?? params.subId,
+    'Thành viên được đánh giá không hợp lệ'
+  );
+  const diem = Number(data.diem ?? data.diemDanhGia);
   const nhanXet = cleanString(data.nhanXet) || null;
 
   if (!Number.isInteger(diem) || diem < 1 || diem > 5) {
@@ -277,8 +308,10 @@ export async function reviewMember(req, res, params) {
 
   const roleEvaluator = await getUserRole(idDuAn, idNguoiDanhGia);
   const roleTarget = await getUserRole(idDuAn, idUserDuocDanhGia);
+  const isEvaluatorMember = idNguoiDanhGia === project.idUserTao || Boolean(roleEvaluator);
+  const isTargetMember = idUserDuocDanhGia === project.idUserTao || Boolean(roleTarget);
 
-  if (!roleEvaluator || !roleTarget) {
+  if (!isEvaluatorMember || !isTargetMember) {
     throw new HttpError(400, 'Cả người đánh giá và người được đánh giá phải thuộc dự án');
   }
 

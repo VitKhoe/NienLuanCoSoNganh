@@ -323,6 +323,23 @@ async function loadProjectDocuments(idDuAn, isOwner = false) {
     container.innerHTML = `<p style="color: #dc3545; font-size: 13px;">Không thể tải danh sách văn kiện.</p>`;
   }
 }
+function formatDateVN(isoStr) {
+  if (!isoStr) return '--/--/----';
+  const d = new Date(isoStr);
+  return Number.isNaN(d.getTime()) ? isoStr : d.toLocaleDateString('vi-VN');
+}
+function renderMemberSkills(m) {
+  const skills = (m.kyNang || m.kyNangRaw || []).filter(Boolean);
+  if (skills.length > 0) {
+    return skills
+      .map(sk => `<span class="badge bg-light text-dark border me-1 fw-normal">${escapeHtml(sk.tenKyNang)} (Lv.${sk.capDo})</span>`)
+      .join('');
+  }
+  if (m.danhSachKyNang) {
+    return `<small class="text-muted">${escapeHtml(m.danhSachKyNang)}</small>`;
+  }
+  return '';
+}
 function renderProjectDetail(p, tasks = []) {
   const panel = document.getElementById('projectDetailPanel');
   if (!panel) return;
@@ -358,10 +375,14 @@ function renderProjectDetail(p, tasks = []) {
     <div class="project-detail-body">
       <div class="project-info-card">
         <p><strong>Mô tả:</strong> ${escapeHtml(p.moTa || 'Chưa có mô tả.')}</p>
-        <p><strong>Ngày bắt đầu:</strong> ${p.ngayBD || '--/--/----'} | <strong>Ngày kết thúc:</strong> ${p.ngayKT || '--/--/----'}</p>
+        <p><strong>Người tạo:</strong> ${escapeHtml(p.tenNguoiTao || `User #${p.idUserTao}`)}</p>
+        <p><strong>Ngày bắt đầu:</strong> ${formatDateVN(p.ngayBD)} | <strong>Ngày kết thúc:</strong> ${formatDateVN(p.ngayKT)}</p>
+        <div class="text-muted small mt-2">
+          Tạo lúc: ${formatDateVN(p.created_at)} | Cập nhật: ${formatDateVN(p.updated_at)}
+        </div>
       </div>
 
-      <!-- 📂 KHU VỰC VĂN KIỆN DỰ ÁN -->
+      <!-- KHU VỰC VĂN KIỆN DỰ ÁN -->
       <div class="project-documents-section" style="margin-top: 24px;">
         <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <h4 id="docCountBadge">Văn kiện & Tài liệu dự án (0)</h4>
@@ -383,16 +404,17 @@ function renderProjectDetail(p, tasks = []) {
           ${(p.thanhVien || []).map(m => `
             <li class="member-item-row">
               <div class="member-info">
-                <strong>${escapeHtml(m.tenNguoiDung || `User #${m.idUser}`)}</strong>
+                <strong>${escapeHtml(m.tenThanhVien || `User #${m.idUser}`)}</strong>
                 <span class="role-badge">${getRoleLabel(m.vaiTro)}</span>
-                ${m.diemDanhGia ? `<span class="rating-badge">⭐ ${m.diemDanhGia}/5</span>` : ''}
+                ${m.diemDanhGia ? `<span class="rating-badge" title="${escapeHtml(m.nhanXetDanhGia || '')}">⭐ ${m.diemDanhGia}/5</span>` : ''}
+                <div class="mt-1">${renderMemberSkills(m)}</div>  
               </div>
               <div class="member-actions-btns">
                 ${isOwner && isCompleted && Number(m.idUser) !== currentUserId ? `
-                  <button class="btn btn-xs btn-outline" onclick="openReviewModal(${m.idUser}, '${escapeHtml(m.tenNguoiDung || '')}')">⭐ Đánh giá</button>
+                  <button class="btn btn-xs btn-outline" onclick="openReviewModal(${m.idUser}, '${escapeHtml(m.tenThanhVien || '')}')">Đánh giá</button>
                 ` : ''}
                 ${isOwner && Number(m.idUser) !== currentUserId ? `
-                  <button class="btn btn-xs btn-danger" onclick="handleRemoveMember(${m.idUser}, ${p.idDuAn})">✕ Xóa</button>
+                  <button class="btn btn-xs btn-danger" onclick="handleRemoveMember(${m.idUser}, ${p.idDuAn})">Xóa</button>
                 ` : ''}
               </div>
             </li>
@@ -432,13 +454,13 @@ function renderProjectDetail(p, tasks = []) {
 
                     ${t.deadLine ? `
                       <div style="font-size: 12px; color: #888; margin-top: 4px;">
-                       Hạn chót: ${t.deadLine}
+                       Hạn chót: ${formatDateVN(t.deadLine)}
                       </div>
                     ` : ''}
                   </div>
 
                   <div class="task-actions">
-                    <button class="btn btn-xs btn-outline" onclick="openTaskDetailModal(${t.idTask})">👁️ Xem chi tiết</button>
+                    <button class="btn btn-xs btn-outline" onclick="openTaskDetailModal(${t.idTask})">Xem chi tiết</button>
                   </div>
                 </div>
               `;
@@ -516,7 +538,7 @@ window.openTaskDetailModal = async function (idTask) {
         <div id="tdComments" style="max-height:140px;overflow:auto;background:#f9f9f9;padding:8px;border-radius:6px;"></div>
         <div style="display:flex;gap:6px;margin-top:6px;">
           <input type="text" id="tdCommentInput" class="form-control" placeholder="Viết bình luận...">
-          <button type="button" class="btn btn-sm btn-primary" onclick="tdAddComment(${idTask})">Gửi</button>
+          <butmember-infoton type="button" class="btn btn-sm btn-primary" onclick="tdAddComment(${idTask})">Gửi</button>
         </div>
 
         <hr>
@@ -742,26 +764,33 @@ function initFormEvents() {
       e.preventDefault();
       if (!currentProject) return;
 
-      const targetUserId = document.getElementById('reviewTargetUserId').value;
-      const diemDanhGia = Number(document.getElementById('reviewScore').value);
+      const targetUserId = Number(document.getElementById('reviewTargetUserId').value);
+      const diem = Number(document.getElementById('reviewScore').value);
       const nhanXet = document.getElementById('reviewComment').value.trim();
 
       try {
-        const res = await fetch(`/api/projects/${currentProject.idDuAn}/members/${targetUserId}/rate`, {
+        // Khớp với route server: POST /api/projects/:id/reviews (project.reviewMember)
+        const res = await fetch(`/api/projects/${currentProject.idDuAn}/reviews`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ diemDanhGia, nhanXet })
+          body: JSON.stringify({ idUserDuocDanhGia: targetUserId, diem, nhanXet })
         });
 
+        // Server trả lỗi dạng text/plain, thành công dạng JSON -> đọc text rồi tự parse
+        const text = await res.text();
+        let message = text;
+        try { message = JSON.parse(text).message || text; } catch { /* lỗi dạng chữ thường */ }
+
         if (res.ok) {
+          alert(message || 'Đánh giá thành viên thành công');
           closeModal('reviewModal');
           selectProject(currentProject.idDuAn);
         } else {
-          const err = await res.json();
-          alert(err.message || 'Lỗi khi gửi đánh giá');
+          alert(message || 'Lỗi khi gửi đánh giá');
         }
       } catch (err) {
         console.error(err);
+        alert('Không thể kết nối tới server');
       }
     });
   }

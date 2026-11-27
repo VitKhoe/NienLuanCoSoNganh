@@ -1,0 +1,280 @@
+{
+  "user": {
+    "username": "grader_3068907",
+    "email": "grader_3068907@test.local",
+    "password": "TestPass@2026"
+  },
+  "startedAt": "2026-11-26T11:37:48.907Z",
+  "tests": {
+    "test1_validation": {
+      "login_empty": {
+        "feedback": [
+          "Vui lòng nhập email hợp lệ.",
+          "Vui lòng nhập mật khẩu."
+        ],
+        "authMessage": "",
+        "url": "https://localhost:8089/login_signup.html"
+      },
+      "login_bad_email": {
+        "feedback": [
+          "Vui lòng nhập email hợp lệ."
+        ],
+        "authMessage": ""
+      },
+      "login_wrong_credentials": {
+        "status": 401,
+        "authMessage": "Sai email hoặc mật khẩu",
+        "rawErrorShown": false
+      },
+      "signup_empty": {
+        "feedback": [
+          "Tên đăng nhập phải từ 3 đến 50 ký tự.",
+          "Vui lòng nhập email hợp lệ.",
+          "Mật khẩu phải ít nhất 6 ký tự.",
+          "Mật khẩu nhập lại không khớp."
+        ]
+      },
+      "signup_invalid_fields": {
+        "feedback": [
+          "Tên đăng nhập phải từ 3 đến 50 ký tự.",
+          "Vui lòng nhập email hợp lệ.",
+          "Mật khẩu phải ít nhất 6 ký tự."
+        ],
+        "authMessage": ""
+      },
+      "signup_confirm_mismatch": {
+        "authMessage": "Mật khẩu nhập lại không khớp"
+      },
+      "server_side": {
+        "signup_bad_email": {
+          "status": 400,
+          "body": "Email không hợp lệ",
+          "rawError": false
+        },
+        "signup_short_pw": {
+          "status": 400,
+          "body": "Mật khẩu phải từ 6 đến 128 ký tự",
+          "rawError": false
+        },
+        "login_empty": {
+          "status": 400,
+          "body": "Vui lòng nhập email và mật khẩu",
+          "rawError": false
+        },
+        "login_not_json": {
+          "status": 400,
+          "body": "Dữ liệu gửi lên không hợp lệ",
+          "rawError": false
+        }
+      }
+    },
+    "test2_auth": {
+      "signup": {
+        "status": 201,
+        "message": "Đăng ký thành công, hãy đăng nhập."
+      },
+      "login": {
+        "urlAfterLogin": "https://localhost:8089/",
+        "sidCookie": {
+          "httpOnly": true,
+          "secure": false,
+          "sameSite": "Lax"
+        },
+        "apiMeStatus": 200
+      }
+    },
+    "test3_crud": {
+      "steps": {
+        "create": {
+          "clickNote": "CLICK BLOCKED: \u001b[2m  - waiting for locator('#formCreateProject [type=submit]')\u001b[22m | \u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m | \u001b[2m    - waiting 20ms\u001b[22m",
+          "status": 201,
+          "modalStillOpenAfterSave": true,
+          "shownInListWithoutReload": false,
+          "shownInListAfterReload": true,
+          "pass": true
+        },
+        "read": {
+          "detailTitle": "Du An Cham Diem E2E 3068907",
+          "pass": true
+        },
+        "update_click": "CLICK BLOCKED",
+        "update": {
+          "editModalVisible": true,
+          "status": 200,
+          "persistedAfterReload": true,
+          "pass": true
+        },
+        "search_pj_detail": {
+          "totalBefore": 1,
+          "afterMatchKeyword": 1,
+          "afterNoMatchKeyword": 1,
+          "jsErrors": [
+            "https://localhost:8089/pj_detail.html :: filtered is not defined",
+            "https://localhost:8089/pj_detail.html :: filtered is not defined"
+          ],
+          "pass": false
+        },
+        "search_duan": {
+          "matchFound": false,
+          "emptyStateText": "Không tìm thấy dự án nào.",
+          "jsErrors": [],
+          "pass": false
+        },
+        "delete": {
+          "status": 200,
+          "goneAfterReload": true,
+          "pass": true
+        }
+      }
+    },
+    "test4_authz": {
+      "regular_user_admin_page": {
+        "url": "https://localhost:8089/admin.html",
+        "message": "Bạn không có quyền truy cập trang quản trị.",
+        "statsCards": 0,
+        "userRows": 0,
+        "adminUsersApi": 403
+      },
+      "logged_out": {
+        "/admin.html": {
+          "finalUrl": "/login_signup.html"
+        },
+        "/pj_detail.html": {
+          "finalUrl": "/login_signup.html"
+        },
+        "/account.html": {
+          "finalUrl": "/login_signup.html"
+        },
+        "/": {
+          "finalUrl": "/login_signup.html"
+        },
+        "/admin": {
+          "status": 404
+        },
+        "/api/statistics": {
+          "status": 200,
+          "dataExposed": true,
+          "sample": "{\"tongQuan\":{\"soNguoiDung\":48,\"soDuAn\":29,\"soTask\":69,\"soBaiViet\":75,\"soTinTuyenDung\":23},\"taskTheoTrangThai\":[{\"trangTh"
+        },
+        "/api/activity-log": {
+          "status": 200,
+          "dataExposed": true,
+          "sample": "[{\"idLog\":18,\"idUser\":1,\"idDuAn\":125,\"hanhDong\":\"Tạo công việc \\\"Task E2E\\\"\",\"thoiGian\":\"2026-11-26T04:05:11.000Z\",\"tenN"
+        },
+        "/api/admin/users": {
+          "status": 401,
+          "dataExposed": false,
+          "sample": "Bạn chưa đăng nhập"
+        },
+        "/api/me": {
+          "status": 401,
+          "dataExposed": false,
+          "sample": "Bạn chưa đăng nhập"
+        },
+        "/api/projects": {
+          "status": 401,
+          "dataExposed": false,
+          "sample": "Bạn chưa đăng nhập"
+        },
+        "/api/posts": {
+          "status": 200,
+          "dataExposed": true,
+          "sample": "[{\"idPost\":165,\"idUser\":1,\"noiDung\":\"hello\",\"createdAt\":\"2026-11-16T04:53:02.000Z\",\"tenTacGia\":\"Quản trị viên\",\"avatar\":"
+        }
+      }
+    },
+    "test5_responsive": {
+      "pages": {
+        "login_signup": {
+          "innerWidth": 375,
+          "scrollWidth": 375,
+          "horizontalOverflow": false,
+          "navbarTogglerVisible": false,
+          "offenders": []
+        },
+        "home": {
+          "innerWidth": 375,
+          "scrollWidth": 375,
+          "horizontalOverflow": false,
+          "navbarTogglerVisible": true,
+          "offenders": []
+        },
+        "pj_detail": {
+          "innerWidth": 375,
+          "scrollWidth": 375,
+          "horizontalOverflow": false,
+          "navbarTogglerVisible": true,
+          "offenders": []
+        },
+        "account": {
+          "innerWidth": 375,
+          "scrollWidth": 375,
+          "horizontalOverflow": false,
+          "navbarTogglerVisible": true,
+          "offenders": []
+        },
+        "duan": {
+          "innerWidth": 375,
+          "scrollWidth": 375,
+          "horizontalOverflow": false,
+          "navbarTogglerVisible": true,
+          "offenders": []
+        },
+        "admin": {
+          "innerWidth": 375,
+          "scrollWidth": 375,
+          "horizontalOverflow": false,
+          "navbarTogglerVisible": true,
+          "offenders": [
+            "table#userTable (right=423)",
+            "thead (right=423)",
+            "tr (right=423)",
+            "th (right=399)",
+            "th (right=423)"
+          ]
+        },
+        "home_toggler_opens_menu": true
+      }
+    }
+  },
+  "pageErrors": [
+    "https://localhost:8089/pj_detail.html :: filtered is not defined",
+    "https://localhost:8089/pj_detail.html :: filtered is not defined",
+    "https://localhost:8089/pj_detail.html :: filtered is not defined"
+  ],
+  "dialogs": [
+    "alert: Tạo dự án thành công",
+    "alert: Cập nhật dự án thành công!",
+    "confirm: Bạn có chắc chắn muốn xóa dự án này? Thao tác không thể hoàn tác!"
+  ],
+  "apiErrors": [
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/notifications",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/notifications",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/projects",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/notifications",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/account/nang-luc",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/notifications",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/me",
+    "401 GET https://localhost:8089/api/me"
+  ],
+  "finishedAt": "2026-11-26T11:38:42.651Z",
+  "dbPasswordCheck": {
+    "email": "grader_3068907@test.local",
+    "found": true,
+    "storedPrefix": "scrypt$758c942e1a66c...",
+    "storedLength": 168,
+    "isScryptHash": true,
+    "equalsPlaintext": false,
+    "usersWithUnhashedPassword": 39,
+    "totalUsers": 48
+  }
+}

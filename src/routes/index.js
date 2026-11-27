@@ -135,6 +135,7 @@ const paramRoutes = [
   withId('POST', '/api/projects/:id/members', project.assignMemberRole),
   withId('POST', '/api/projects/:id/leave', project.leaveProject),
   withId('POST', '/api/projects/:id/reviews', project.reviewMember),
+  { method: 'POST', pattern: /^\/api\/projects\/(\d+)\/members\/(\d+)\/rate$/, handler: project.reviewMember },
   withId('POST', '/api/projects/:id/join-request', project.requestJoinProject),
   withId('DELETE', '/api/projects/rmmember', project.removeMember),
   withId('GET', '/api/project/:id/tasks', task.getProjectTasks),
@@ -173,7 +174,7 @@ function findRoute(method, pathname) {
 
   for (const route of paramRoutes) {
     const match = route.method === method && route.pattern.exec(pathname);
-    if (match) return { handler: route.handler, params: { id: match[1] } };
+    if (match) return { handler: route.handler, params: { id: match[1], subId: match[2] } };
   }
   return null;
 }

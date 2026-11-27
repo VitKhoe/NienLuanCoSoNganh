@@ -33,4 +33,4 @@ https.createServer(sslOptions, (req, res) => {
   app.emit('request', req, res);
 }).listen(httpsPort, host, () => {
   console.log(`HTTPS Server đang chạy trên ${host}:${httpsPort}`);
-});s
+});
