@@ -1,4 +1,4 @@
-# Web Quản Lý Dự Án & Mạng Xã Hội Việc Làm (Nhóm 5)
+# Web Quản Lý Dự Án & Mạng Xã Hội Việc Làm 
 
 > Đồ án học phần: Quản lý dự án + Việc làm + Mạng xã hội việc làm
 > Công nghệ: Node.js + HTML + CSS + JavaScript + MySQL (mysql2)
