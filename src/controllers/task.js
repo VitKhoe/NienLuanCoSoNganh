@@ -10,12 +10,14 @@ export async function createTask(req, res, params) {
   const data = await readJson(req);
   const idUser = requireUser(req);
 
-  const { idDuAn, tenTask, moTa, deadLine, trangThai, uuTien } = data || {};
+  const { idDuAn, tenTask, moTa, deadLine, trangThai, uuTien, idUsers } = data || {};
 
   // 1. Kiểm tra ràng buộc bắt buộc (idDuAn và tenTask)
   if (!idDuAn || !tenTask || !tenTask.trim()) {
     return sendJson(res, 400, { message: 'Thiếu thông tin idDuAn hoặc tenTask' });
   }
+
+  await assertProjectWorkAccess(Number(idDuAn), idUser);
 
   try {
     // 2. Chèn dữ liệu vào bảng `task`
@@ -27,19 +29,33 @@ export async function createTask(req, res, params) {
         tenTask.trim(),
         moTa ? moTa.trim() : null,
         deadLine || null, // Định dạng DATETIME hoặc NULL
-        trangThai || 'Todo', // Khớp chuẩn ENUM('Todo', 'Doing', 'Done')
-        uuTien || 'Thap' // Độ ưu tiên: Gap | Cao | Thap
+        VALID_STATUS.includes(trangThai) ? trangThai : 'Todo',
+        VALID_PRIORITY.includes(uuTien) ? uuTien : 'Thap'
       ]
     );
+
+    const idTask = result.insertId;
+
+    // 3. Phân công ngay lúc tạo nếu có gửi danh sách idUsers
+    if (Array.isArray(idUsers) && idUsers.length > 0) {
+      const cleanUsers = [...new Set(idUsers.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+      for (const uid of cleanUsers) {
+        await db.query('INSERT IGNORE INTO phancong (idTask, idUser) VALUES (?, ?)', [idTask, uid]);
+        if (uid !== idUser) {
+          await notify(uid, `Bạn được phân công công việc "${tenTask.trim()}"`, '/pj_detail.html');
+        }
+      }
+    }
 
     await logActivity(idUser, `Tạo công việc "${tenTask.trim()}"`, Number(idDuAn));
     return sendJson(res, 201, { 
       success: true, 
       message: 'Tạo công việc thành công',
-      idTask: result.insertId 
+      idTask
     });
 
   } catch (err) {
+    if (err instanceof HttpError) throw err;
     console.error('Lỗi createTask:', err);
     return sendJson(res, 500, { message: 'Lỗi máy chủ khi tạo công việc' });
   }
@@ -97,15 +113,21 @@ export async function getProjectTasks(req, res, params) {
          t.deadLine, 
          t.trangThai,
          t.uuTien,
+         (SELECT COUNT(*) FROM taskcomment tc WHERE tc.idTask = t.idTask) AS soBinhLuan,
+         (SELECT COUNT(*) FROM task_file tf WHERE tf.idTask = t.idTask) AS soTep,
          GROUP_CONCAT(
-           JSON_OBJECT('idUser', u.idUser, 'tenNguoiDung', u.userName)
+           IF(u.idUser IS NOT NULL,
+             JSON_OBJECT('idUser', u.idUser, 'tenNguoiDung', COALESCE(NULLIF(h.HovaTen, ''), u.userName)),
+             NULL
+           )
          ) AS phanCongData
        FROM task t
        LEFT JOIN phancong pc ON t.idTask = pc.idTask
        LEFT JOIN user u ON pc.idUser = u.idUser
+       LEFT JOIN hoso h ON u.idUser = h.idUser
        WHERE t.idDuAn = ?
        GROUP BY t.idTask
-       ORDER BY t.idTask DESC`,
+       ORDER BY FIELD(t.uuTien, 'Gap', 'Cao', 'Thap'), t.idTask DESC`,
       [Number(idDuAn)]
     );
 
@@ -118,6 +140,8 @@ export async function getProjectTasks(req, res, params) {
       deadLine: t.deadLine,
       trangThai: t.trangThai,
       uuTien: t.uuTien,
+      soBinhLuan: Number(t.soBinhLuan || 0),
+      soTep: Number(t.soTep || 0),
       assignedUsers: t.phanCongData ? JSON.parse(`[${t.phanCongData}]`) : null
     }));
 
@@ -134,18 +158,33 @@ export async function getProjectTasks(req, res, params) {
 const VALID_STATUS = ['Todo', 'Doing', 'Done'];
 const VALID_PRIORITY = ['Gap', 'Cao', 'Thap'];
 
-// Người dùng phải là thành viên (hoặc chủ) dự án chứa task
-async function assertTaskMember(idTask, idUser) {
-  const [rows] = await db.query(
-    `SELECT 1 FROM task t JOIN thanhvienduan tv ON tv.idDuAn = t.idDuAn WHERE t.idTask = ? AND tv.idUser = ?`,
-    [idTask, idUser]
+// Kiểm tra quyền làm việc trên dự án (chặn người ngoài và chặn vai trò 'khach' chỉnh sửa)
+async function assertProjectWorkAccess(idDuAn, idUser, { allowGuest = false } = {}) {
+  const [proj] = await db.query('SELECT idUserTao FROM duan WHERE idDuAn = ?', [idDuAn]);
+  if (proj.length === 0) throw new HttpError(404, 'Không tìm thấy dự án');
+  if (Number(proj[0].idUserTao) === Number(idUser)) return 'quan_ly';
+
+  const [mem] = await db.query(
+    'SELECT vaiTro FROM thanhvienduan WHERE idDuAn = ? AND idUser = ?',
+    [idDuAn, idUser]
   );
-  if (rows.length > 0) return;
-  const [owner] = await db.query(
-    `SELECT 1 FROM task t JOIN duan d ON d.idDuAn = t.idDuAn WHERE t.idTask = ? AND d.idUserTao = ?`,
-    [idTask, idUser]
+  if (mem.length === 0) throw new HttpError(403, 'Bạn không phải thành viên của dự án này');
+  if (!allowGuest && mem[0].vaiTro === 'khach') {
+    throw new HttpError(403, 'Vai trò Khách chỉ có quyền xem, không được chỉnh sửa công việc');
+  }
+  return mem[0].vaiTro;
+}
+
+// Người dùng phải là thành viên có quyền thao tác trong dự án chứa task
+async function assertTaskMember(idTask, idUser, { allowGuest = false } = {}) {
+  const [taskRows] = await db.query(
+    'SELECT idTask, idDuAn, tenTask, trangThai FROM task WHERE idTask = ?',
+    [idTask]
   );
-  if (owner.length === 0) throw new HttpError(403, 'Bạn không có quyền với công việc này');
+  if (taskRows.length === 0) throw new HttpError(404, 'Không tìm thấy công việc');
+  const taskInfo = taskRows[0];
+  const role = await assertProjectWorkAccess(taskInfo.idDuAn, idUser, { allowGuest });
+  return { ...taskInfo, role };
 }
 
 function parseTaskInput(data) {
@@ -162,22 +201,36 @@ function parseTaskInput(data) {
 export async function updateTask(req, res, params) {
   const idUser = requireUser(req);
   const idTask = toId(params.id, 'ID công việc không hợp lệ');
-  await assertTaskMember(idTask, idUser);
+  const taskInfo = await assertTaskMember(idTask, idUser);
   const t = parseTaskInput(await readObject(req));
   const [r] = await db.query('UPDATE task SET tenTask=?, moTa=?, deadLine=?, trangThai=?, uuTien=? WHERE idTask=?', [t.tenTask, t.moTa, t.deadLine, t.trangThai, t.uuTien, idTask]);
   if (r.affectedRows === 0) throw new HttpError(404, 'Không tìm thấy công việc');
-  await logActivity(idUser, `Cập nhật công việc #${idTask}`);
+  await logActivity(idUser, `Cập nhật công việc "${t.tenTask}" (${t.trangThai})`, taskInfo.idDuAn);
   sendJson(res, 200, { success: true, message: 'Đã cập nhật công việc' });
+}
+
+// 27b. Đổi nhanh trạng thái task (Kanban drag & drop / quick select)
+export async function updateTaskStatus(req, res, params) {
+  const idUser = requireUser(req);
+  const idTask = toId(params.id, 'ID công việc không hợp lệ');
+  const taskInfo = await assertTaskMember(idTask, idUser);
+  const trangThai = cleanString((await readObject(req)).trangThai);
+  if (!VALID_STATUS.includes(trangThai)) {
+    throw new HttpError(400, 'Trạng thái không hợp lệ (Todo/Doing/Done)');
+  }
+  await db.query('UPDATE task SET trangThai = ? WHERE idTask = ?', [trangThai, idTask]);
+  await logActivity(idUser, `Chuyển công việc "${taskInfo.tenTask}" sang ${trangThai}`, taskInfo.idDuAn);
+  sendJson(res, 200, { success: true, trangThai, message: 'Đã cập nhật trạng thái' });
 }
 
 // 25. Xóa task
 export async function deleteTask(req, res, params) {
   const idUser = requireUser(req);
   const idTask = toId(params.id, 'ID công việc không hợp lệ');
-  await assertTaskMember(idTask, idUser);
+  const taskInfo = await assertTaskMember(idTask, idUser);
   const [r] = await db.query('DELETE FROM task WHERE idTask = ?', [idTask]);
   if (r.affectedRows === 0) throw new HttpError(404, 'Không tìm thấy công việc');
-  await logActivity(idUser, `Xóa công việc #${idTask}`);
+  await logActivity(idUser, `Xóa công việc "${taskInfo.tenTask}"`, taskInfo.idDuAn);
   sendJson(res, 200, { success: true, message: 'Đã xóa công việc' });
 }
 
@@ -185,7 +238,7 @@ export async function deleteTask(req, res, params) {
 export async function assignTask(req, res, params) {
   const idUser = requireUser(req);
   const idTask = toId(params.id, 'ID công việc không hợp lệ');
-  await assertTaskMember(idTask, idUser);
+  const taskInfo = await assertTaskMember(idTask, idUser);
   const data = await readObject(req);
   const idUsers = Array.isArray(data.idUsers)
     ? [...new Set(data.idUsers.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
@@ -193,9 +246,11 @@ export async function assignTask(req, res, params) {
   await db.query('DELETE FROM phancong WHERE idTask = ?', [idTask]);
   for (const uid of idUsers) {
     await db.query('INSERT IGNORE INTO phancong (idTask, idUser) VALUES (?, ?)', [idTask, uid]);
-    await notify(uid, `Bạn vừa được phân công công việc #${idTask}`);
+    if (uid !== idUser) {
+      await notify(uid, `Bạn vừa được phân công công việc "${taskInfo.tenTask}"`, '/pj_detail.html');
+    }
   }
-  await logActivity(idUser, `Phân công công việc #${idTask}`);
+  await logActivity(idUser, `Cập nhật phân công công việc "${taskInfo.tenTask}"`, taskInfo.idDuAn);
   sendJson(res, 200, { success: true, message: 'Đã cập nhật phân công' });
 }
 
@@ -217,10 +272,11 @@ export async function getTaskComments(req, res, params) {
 export async function addTaskComment(req, res, params) {
   const idUser = requireUser(req);
   const idTask = toId(params.id, 'ID công việc không hợp lệ');
-  await assertTaskMember(idTask, idUser);
+  const taskInfo = await assertTaskMember(idTask, idUser);
   const noiDung = cleanString((await readObject(req)).noiDung);
   if (!noiDung) throw new HttpError(400, 'Nội dung bình luận không được để trống');
   const [r] = await db.query('INSERT INTO taskcomment (idTask, idUser, noiDung) VALUES (?, ?, ?)', [idTask, idUser, noiDung]);
+  await logActivity(idUser, `Bình luận vào công việc "${taskInfo.tenTask}"`, taskInfo.idDuAn);
   sendJson(res, 201, { success: true, idTaskComment: r.insertId });
 }
 
@@ -234,7 +290,7 @@ export async function getTaskFiles(req, res, params) {
 export async function uploadTaskFile(req, res, params) {
   const idUser = requireUser(req);
   const idTask = toId(params.id, 'ID công việc không hợp lệ');
-  await assertTaskMember(idTask, idUser);
+  const taskInfo = await assertTaskMember(idTask, idUser);
   const parsed = await parseMultipart(req);
   if (!parsed.fileBuffer || parsed.fileBuffer.length === 0) {
     return sendJson(res, 400, { message: 'Không tìm thấy file' });
@@ -246,6 +302,7 @@ export async function uploadTaskFile(req, res, params) {
   await fs.promises.writeFile(path.join(uploadDir, stored), parsed.fileBuffer);
   const url = `/uploads/tasks/${stored}`;
   const [r] = await db.query('INSERT INTO task_file (idTask, idUser, tenFile, url) VALUES (?, ?, ?, ?)', [idTask, idUser, parsed.fileName || stored, url]);
+  await logActivity(idUser, `Đính kèm tệp "${parsed.fileName || stored}" vào "${taskInfo.tenTask}"`, taskInfo.idDuAn);
   return sendJson(res, 201, { success: true, idTaskFile: r.insertId, url });
 }
 
@@ -253,6 +310,7 @@ export async function uploadTaskFile(req, res, params) {
 export async function createTaskReminder(req, res, params) {
   const idUser = requireUser(req);
   const idTask = toId(params.id, 'ID công việc không hợp lệ');
+  const taskInfo = await assertTaskMember(idTask, idUser);
   const [tasks] = await db.query('SELECT idDuAn, tenTask, deadLine FROM task WHERE idTask = ?', [idTask]);
   if (tasks.length === 0) throw new HttpError(404, 'Không tìm thấy công việc');
   const [assignees] = await db.query('SELECT idUser FROM phancong WHERE idTask = ?', [idTask]);
@@ -260,6 +318,7 @@ export async function createTaskReminder(req, res, params) {
   const dl = tasks[0].deadLine ? String(tasks[0].deadLine).slice(0, 10) : 'sớm';
   const [tb] = await db.query('INSERT INTO thongbao (noiDung, urlDich) VALUES (?, ?)', [`Nhắc nhở: công việc "${tasks[0].tenTask}" đến hạn ${dl}`, '/pj_detail.html']);
   for (const a of assignees) await db.query('INSERT IGNORE INTO nguoinhanthongbao (idThongBao, idUser) VALUES (?, ?)', [tb.insertId, a.idUser]);
+  await logActivity(idUser, `Gửi nhắc hạn công việc "${taskInfo.tenTask}"`, taskInfo.idDuAn);
   sendJson(res, 200, { success: true, message: 'Đã gửi nhắc nhở' });
 }
 

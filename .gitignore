@@ -5,15 +5,52 @@ node_modules/
 .env
 .env.local
 
+# SSL Certificates & Cert Helper Scripts
+certs/
+*.pem
+*.py
+mk_cert*
+make_cert*
+
+# Runtime User Uploads (auto-created by server)
+uploads/
+src/img/uploads/
+
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
+
+# Playwright & Test Outputs
+test-results/
+playwright-report/
+blob-report/
+
+# Grading, AI Workflows & Evaluation Files
+.agent/
+.agents/
+*grading*
+rubric*
+KET_QUA*
+
+# Reports, Office Docs & External Diagram Files
+docs/
+*.docx
+*.doc
+*.pdf
+*[Bb]ao-cao*
+*report*
+*.drawio
+*.drawio.png
+*.mwb
+
+# Old / Scratch Draft Files
+README.old
 
 # Editor & OS temporary files
 .DS_Store
 Thumbs.db
-~$*.docx
+~$*
 *.bak
 *.tmp
 .vscode/

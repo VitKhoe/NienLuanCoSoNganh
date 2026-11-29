@@ -3,6 +3,7 @@ import { HttpError, sendJson, readJson } from '../utils/helpers.js';
 import { requireUser, getSession } from '../utils/session.js';
 import { readObject, cleanString, toId, parseLimit } from '../utils/validate.js';
 import { addMember } from './chat.js';
+import { notify, logActivity } from '../utils/notify.js';
 
 const MAX_NAME_LENGTH = 255;
 const MAX_TEXT_LENGTH = 5000;
@@ -51,6 +52,9 @@ export async function createProject(req, res) {
   if (!tenDuAn) {
     throw new HttpError(400, 'Tên dự án không được để trống');
   }
+  if (ngayBD && ngayKT && ngayBD > ngayKT) {
+    throw new HttpError(400, 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu');
+  }
 
   try {
     // 1. Thêm dự án mới
@@ -75,6 +79,8 @@ export async function createProject(req, res) {
        VALUES (?, ?, ?)`,
       [idDuAnVuaTao, idUser, 'quan_ly']
     );
+
+    await logActivity(idUser, `Tạo dự án "${tenDuAn}"`, idDuAnVuaTao);
 
     // 3. Trả về phản hồi cho Client
     return sendJson(res, 201, {
@@ -102,6 +108,9 @@ export async function updateProject(req, res, params) {
   if (!tenDuAn) {
     throw new HttpError(400, 'Tên dự án không được để trống');
   }
+  if (ngayBD && ngayKT && ngayBD > ngayKT) {
+    throw new HttpError(400, 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu');
+  }
   if (trangThai && !VALID_STATUSES.includes(trangThai)) {
     throw new HttpError(400, 'Trạng thái dự án không hợp lệ');
   }
@@ -113,6 +122,7 @@ export async function updateProject(req, res, params) {
     [tenDuAn, moTa, ngayBD, ngayKT, trangThai, idDuAn]
   );
 
+  await logActivity(idUser, `Cập nhật thông tin dự án "${tenDuAn}"`, idDuAn);
   sendJson(res, 200, { message: 'Cập nhật dự án thành công' });
 }
 export async function deleteProject(req, res, params) {
@@ -134,17 +144,36 @@ export async function closeProject(req, res, params) {
   await requireProjectManager(idDuAn, idUser);
 
   await db.query('UPDATE duan SET trangThai = "completed" WHERE idDuAn = ?', [idDuAn]);
+  await logActivity(idUser, 'Đóng / Hoàn thành dự án', idDuAn);
   sendJson(res, 200, { message: 'Đã hoàn thành/đóng dự án' });
 }
-export async function getProjects(req, res) {
-  requireUser(req);
+export async function getProjects(req, res, params, query = new URLSearchParams()) {
+  const idUser = requireUser(req);
+  const onlyMine = query.get('mine') === '1' || query.get('mine') === 'true';
 
-  // Lấy danh sách dự án kèm vai trò của user
+  const whereClause = onlyMine
+    ? 'WHERE d.idUserTao = ? OR tv_me.idUser IS NOT NULL'
+    : '';
+  const args = onlyMine ? [idUser, idUser] : [idUser];
+
   const [rows] = await db.query(
-    `SELECT d.idDuAn, d.tenDuAn, d.moTa, d.trangThai, d.ngayBD, d.ngayKT, d.idUserTao, h.userName
+    `SELECT d.idDuAn, d.tenDuAn, d.moTa, d.trangThai, d.ngayBD, d.ngayKT, d.idUserTao,
+            COALESCE(NULLIF(hs.HovaTen, ''), h.userName) AS tenNguoiTao,
+            h.userName,
+            CASE
+              WHEN d.idUserTao = ? THEN 'quan_ly'
+              ELSE tv_me.vaiTro
+            END AS myRole,
+            (SELECT COUNT(*) FROM thanhvienduan tv WHERE tv.idDuAn = d.idDuAn) AS soThanhVien,
+            (SELECT COUNT(*) FROM task t WHERE t.idDuAn = d.idDuAn) AS tongTask,
+            (SELECT COUNT(*) FROM task t2 WHERE t2.idDuAn = d.idDuAn AND t2.trangThai = 'Done') AS taskHoanThanh
      FROM duan d
      LEFT JOIN user h ON d.idUserTao = h.idUser
-     ORDER BY d.created_at DESC`
+     LEFT JOIN hoso hs ON d.idUserTao = hs.idUser
+     LEFT JOIN thanhvienduan tv_me ON tv_me.idDuAn = d.idDuAn AND tv_me.idUser = ?
+     ${whereClause}
+     ORDER BY d.created_at DESC, d.idDuAn DESC`,
+    onlyMine ? [idUser, idUser, idUser] : [idUser, idUser]
   );
   sendJson(res, 200, rows);
 }
@@ -203,16 +232,27 @@ export async function getProjectDetail(req, res, params) {
   [idDuAn]
   );
 
+  const [recruitments] = await db.query(
+    `SELECT t.idTinTuyen, t.idUser, t.idDuAn, t.tieuDe, t.yeuCau, t.hanNop, t.trangThai, t.created_at,
+            (SELECT COUNT(*) FROM ungtuyen ug WHERE ug.idTinTuyen = t.idTinTuyen) AS soUngVien,
+            (SELECT COUNT(*) FROM ungtuyen ug2 WHERE ug2.idTinTuyen = t.idTinTuyen AND ug2.trangThai = 'Pending') AS soChoDuyet
+     FROM tintuyendung t
+     WHERE t.idDuAn = ?
+     ORDER BY t.idTinTuyen DESC`,
+    [idDuAn]
+  );
+
   sendJson(res, 200, {
     ...projects[0],
-    thanhVien: members
+    thanhVien: members,
+    tinTuyenDung: recruitments
   });
 }
 
 export async function assignMemberRole(req, res, params) {
   const currentUserId = requireUser(req);
   const idDuAn = Number(params.id);
-  await requireProjectManager(idDuAn, currentUserId);
+  const project = await requireProjectManager(idDuAn, currentUserId);
 
   const data = await readObject(req);
   const targetUserId = toId(data.idUser, 'Mã thành viên không hợp lệ');
@@ -222,7 +262,7 @@ export async function assignMemberRole(req, res, params) {
     throw new HttpError(400, 'Vai trò không hợp lệ (cho phép: quan_ly, nhan_vien, khach)');
   }
 
-  const [users] = await db.query('SELECT idUser FROM user WHERE idUser = ?', [targetUserId]);
+  const [users] = await db.query('SELECT idUser, userName FROM user WHERE idUser = ?', [targetUserId]);
   if (users.length === 0) {
     throw new HttpError(404, 'Thành viên không tồn tại trong hệ thống');
   }
@@ -234,13 +274,18 @@ export async function assignMemberRole(req, res, params) {
     [idDuAn, targetUserId, vaiTro]
   );
 
+  await logActivity(currentUserId, `Phân quyền "${vaiTro}" cho ${users[0].userName}`, idDuAn);
+  if (targetUserId !== currentUserId) {
+    await notify(targetUserId, `Bạn được gán vai trò "${vaiTro}" trong dự án #${project.idDuAn}`, '/pj_detail.html');
+  }
+
   sendJson(res, 200, { message: 'Cập nhật thành viên và vai trò thành công' });
 }
 export async function removeMember(req, res, params) {
   const data = await readJson(req);
   const currentUserId = requireUser(req);
-  const idDuAn = data.idDuAn; 
-  const targetUserId = data.idUser;
+  const idDuAn = Number(data.idDuAn);
+  const targetUserId = Number(data.idUser);
 
   const project = await requireProjectManager(idDuAn, currentUserId);
 
@@ -257,6 +302,7 @@ export async function removeMember(req, res, params) {
     throw new HttpError(404, 'Thành viên không có trong dự án');
   }
 
+  await logActivity(currentUserId, `Xóa thành viên #${targetUserId} khỏi dự án`, idDuAn);
   sendJson(res, 200, { message: 'Đã xóa thành viên khỏi dự án' });
 }
 export async function leaveProject(req, res, params) {
@@ -278,6 +324,7 @@ export async function leaveProject(req, res, params) {
     throw new HttpError(400, 'Bạn không phải là thành viên dự án này');
   }
 
+  await logActivity(idUser, 'Rời khỏi dự án', idDuAn);
   sendJson(res, 200, { message: 'Bạn đã rời khỏi dự án thành công' });
 }
 export async function reviewMember(req, res, params) {

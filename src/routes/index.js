@@ -140,6 +140,7 @@ const paramRoutes = [
   withId('DELETE', '/api/projects/rmmember', project.removeMember),
   withId('GET', '/api/project/:id/tasks', task.getProjectTasks),
   withId('PUT', '/api/tasks/:id', task.updateTask),
+  withId('PATCH', '/api/tasks/:id/status', task.updateTaskStatus),
   withId('DELETE', '/api/tasks/:id', task.deleteTask),
   withId('POST', '/api/tasks/:id/assign', task.assignTask),
   withId('GET', '/api/tasks/:id/comments', task.getTaskComments),
@@ -157,6 +158,7 @@ const paramRoutes = [
   withId('GET', '/api/tin-tuyen-dung/:id/goi-y', re.suggestCandidates),
   withId('GET', '/api/projects/:id/files', drive.getProjectFiles),
   withId('POST', '/api/projects/:id/files', drive.uploadProjectFile),
+  withId('DELETE', '/api/project-files/:id', drive.deleteProjectFile),
   { method: 'GET', pattern: /^\/uploads\/files\/([^/]+)$/, handler: drive.serveProjectFile },
   withId('PUT', '/api/admin/users/:id/status', admin.setUserStatus),
   // Nhóm 4: ảnh
@@ -164,7 +166,8 @@ const paramRoutes = [
   { method: 'GET', pattern: /^\/uploads\/avatars\/([^/]+)$/, handler: img.handleStaticAvatar },
   withId('POST', '/api/posts/:id/images', img.savePostImage),
   withId('POST', '/api/du-an/:id/van-kien', drive.addProjectDocument),
-  withId('GET', '/api/du-an/:id/van-kien', drive.getProjectDocuments)
+  withId('GET', '/api/du-an/:id/van-kien', drive.getProjectDocuments),
+  withId('DELETE', '/api/van-kien/:id', drive.deleteProjectDocument)
   
 ]
 

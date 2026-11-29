@@ -163,9 +163,9 @@ export function renderProjectDetail(projectData) {
     ? members.map(m => {
         const roleLabel = m.vaiTro === 'quan_ly' ? 'Quản lý' : (m.vaiTro === 'nhan_vien' ? 'Nhân viên' : 'Khách');
         const avatarUrl = m.avatar;
-        let iner = `<span class="member-name">${(m.tenThanhVien || '?').trim().charAt(0).toUpperCase()}</span>`
+        let iner = `<span class="member-name">${escapeHtml((m.tenThanhVien || '?').trim().charAt(0).toUpperCase())}</span>`
         if (avatarUrl != null){
-          iner = `<img src="${avatarUrl}" alt="${m.tenThanhVien}" class="member-avatar" />`
+          iner = `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(m.tenThanhVien || '')}" class="member-avatar" />`
         }
         return `
           <li class="member-item">
@@ -174,9 +174,9 @@ export function renderProjectDetail(projectData) {
               ${iner}
               
              </div>
-              <span class="member-name">${m.tenThanhVien}</span>
+              <span class="member-name">${escapeHtml(m.tenThanhVien || '')}</span>
             </div>
-            <span class="member-role badge badge-${m.vaiTro}">${roleLabel}</span>
+            <span class="member-role badge badge-${escapeHtml(m.vaiTro || '')}">${roleLabel}</span>
           </li>
           <hr>
         `;
@@ -187,7 +187,7 @@ export function renderProjectDetail(projectData) {
   detailPanel.innerHTML = `
     <div class="project-detail-header">
       <div class="title-group">
-        <h3>${projectData.tenDuAn}</h3>
+        <h3>${escapeHtml(projectData.tenDuAn || '')}</h3>
         <span class="badge ${statusInfo.class}">${statusInfo.label}</span>
       </div>
 
@@ -195,12 +195,12 @@ export function renderProjectDetail(projectData) {
 
     <div class="project-detail-body">
       <div class="info-group">
-        <small>Tạo bởi: <strong>${projectData.tenNguoiTao}</strong></small>
+        <small>Tạo bởi: <strong>${escapeHtml(projectData.tenNguoiTao || '')}</strong></small>
       </div>
 
       <div class="info-group">
         <label>Mô tả dự án:</label>
-        <p class="description-text">${projectData.moTa || 'Không có mô tả cho dự án này.'}</p>
+        <p class="description-text">${escapeHtml(projectData.moTa || 'Không có mô tả cho dự án này.')}</p>
       </div>
 
       <div class="info-row">
@@ -227,9 +227,9 @@ export function renderProjectDetail(projectData) {
       <!-- Khu vực nút hành động theo trạng thái tham gia -->
       <div class="join-action-group">
         ${isMember 
-          ? `<span class="badge badge-success">✓ Bạn là thành viên</span>`
+          ? `<span class="badge badge-success">Bạn là thành viên</span>`
           : `<button class="btn btn-primary" id="btnRequestJoinProject" data-id="${projectData.idDuAn}">
-               🙋‍♂️ Xin tham gia dự án
+               Xin tham gia dự án
              </button>`
         }
       </div>
@@ -245,7 +245,7 @@ export function renderProjectDetail(projectData) {
 
         try {
           btnJoin.disabled = true;
-          btnJoin.textContent = '⏳ Đang gửi...';
+          btnJoin.textContent = 'Đang gửi...';
 
           const res = await fetch(`/api/projects/${projectData.idDuAn}/join-request`, {
             method: 'POST',
@@ -256,17 +256,17 @@ export function renderProjectDetail(projectData) {
 
           if (res.ok) {
             alert('Đã gửi tin nhắn xin tham gia cho chủ dự án!');
-            btnJoin.textContent = '⏳ Đã gửi yêu cầu';
+            btnJoin.textContent = 'Đã gửi yêu cầu';
           } else {
             alert(result.message || 'Gửi yêu cầu thất bại');
             btnJoin.disabled = false;
-            btnJoin.textContent = '🙋‍♂️ Xin tham gia dự án';
+            btnJoin.textContent = 'Xin tham gia dự án';
           }
         } catch (err) {
           console.error('Lỗi kết nối:', err);
           alert('Không thể kết nối đến máy chủ');
           btnJoin.disabled = false;
-          btnJoin.textContent = '🙋‍♂️ Xin tham gia dự án';
+          btnJoin.textContent = 'Xin tham gia dự án';
         }
       });
     }

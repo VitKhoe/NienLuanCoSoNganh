@@ -380,6 +380,14 @@ export async function fetchProjects() {
   const response = await request('/api/projects');
   return response.json();
 }
+export async function fetchMyProjects() {
+  const response = await request('/api/projects?mine=1');
+  return response.json();
+}
+export async function closeProjectApi(idDuAn) {
+  const response = await request(`/api/projects/${idDuAn}/close`, { method: 'PATCH' });
+  return response.json();
+}
 export async function fetchProjectDocuments(idDuAn) {
   try {
     const res = await fetch(`/api/du-an/${idDuAn}/van-kien`, {
@@ -405,8 +413,9 @@ export function addProjectDocument(idDuAn, data) {
 }
 
 // Gỡ/Xóa liên kết văn kiện
-export function deleteProjectDocument(vanKienId) {
-  return deleteJson(`/api/van-kien/${vanKienId}`);
+export async function deleteProjectDocument(vanKienId) {
+  const response = await request(`/api/van-kien/${vanKienId}`, { method: 'DELETE' });
+  return response.json();
 }
 
 export async function createRecruitments(idDuAn, data) {
@@ -455,6 +464,10 @@ export async function uploadPostImage(postId, file) {
 // ---------- Công việc (Task) ----------
 export async function updateTask(idTask, data) {
   const response = await jsonRequest('PUT', `/api/tasks/${idTask}`, data);
+  return response.json();
+}
+export async function updateTaskStatus(idTask, trangThai) {
+  const response = await jsonRequest('PATCH', `/api/tasks/${idTask}/status`, { trangThai });
   return response.json();
 }
 export async function deleteTask(idTask) {
@@ -536,6 +549,13 @@ export async function uploadProjectFile(idDuAn, file) {
   const result = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(result.message || 'Lỗi khi tải file');
   return result;
+}
+export async function deleteProjectFile(idFile) {
+  const response = await request(`/api/project-files/${idFile}`, { method: 'DELETE' });
+  return response.json();
+}
+export async function fetchProjectActivityLog(idDuAn) {
+  return getJson(`/api/activity-log?idDuAn=${encodeURIComponent(idDuAn)}`);
 }
 export async function suggestCandidates(idTinTuyen) {
   return getJson(`/api/tin-tuyen-dung/${idTinTuyen}/goi-y`);

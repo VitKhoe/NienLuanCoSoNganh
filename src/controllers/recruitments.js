@@ -2,12 +2,24 @@ import { HttpError, sendJson, readJson } from '../utils/helpers.js';
 import db from '../models/db.js';
 import { requireUser } from '../utils/session.js';
 import { readObject, cleanString, toId } from '../utils/validate.js';
-import { notify } from '../utils/notify.js';
+import { notify, logActivity } from '../utils/notify.js';
+
+async function canManageProjectRecruitment(idDuAn, creatorId, idUser) {
+  if (Number(creatorId) === Number(idUser)) return true;
+  const [proj] = await db.query('SELECT idUserTao FROM duan WHERE idDuAn = ?', [idDuAn]);
+  if (proj.length > 0 && Number(proj[0].idUserTao) === Number(idUser)) return true;
+  const [mem] = await db.query(
+    "SELECT 1 FROM thanhvienduan WHERE idDuAn = ? AND idUser = ? AND vaiTro = 'quan_ly'",
+    [idDuAn, idUser]
+  );
+  return mem.length > 0;
+}
+
 export async function createProjectRecruitments(req, res, params) {
   // 1. Lấy idDuAn từ URL param (:id)
   const idDuAn = params.id;
   
-  // 2. Lấy idUser của người đăng từ session (thay vì req.user/req.session không tồn tại)
+  // 2. Lấy idUser của người đăng từ session
   const idUser = requireUser(req);
 
   // 3. Lấy body đã được parse JSON
@@ -17,6 +29,11 @@ export async function createProjectRecruitments(req, res, params) {
   // 4. Kiểm tra các trường dữ liệu bắt buộc theo DB schema
   if (!idDuAn) {
     return sendJson(res, 400, { message: 'Thiếu thông tin idDuAn' });
+  }
+
+  const allowed = await canManageProjectRecruitment(Number(idDuAn), 0, idUser);
+  if (!allowed) {
+    return sendJson(res, 403, { message: 'Chỉ Quản lý dự án mới được đăng tin tuyển dụng' });
   }
 
   if (!tieuDe || !tieuDe.trim() || !yeuCau || !yeuCau.trim()) {
@@ -34,9 +51,11 @@ export async function createProjectRecruitments(req, res, params) {
         tieuDe.trim(),
         yeuCau.trim(),
         hanNop || null,
-        trangThai || 'not_started' // 'not_started' | 'in_progress' | 'completed'
+        trangThai || 'in_progress'
       ]
     );
+
+    await logActivity(idUser, `Đăng tin tuyển dụng "${tieuDe.trim()}"`, Number(idDuAn));
 
     return sendJson(res, 201, {
       success: true,
@@ -67,13 +86,15 @@ export async function applyRecruitment(req, res, params) {
   sendJson(res, 201, { success: true, idUngTuyen: r.insertId, message: 'Đã nộp đơn ứng tuyển' });
 }
 
-// 14. Danh sách đơn ứng tuyển (chỉ người đăng tin được xem)
+// 14. Danh sách đơn ứng tuyển (người đăng tin hoặc quản lý dự án được xem)
 export async function listApplications(req, res, params) {
   const idUser = requireUser(req);
   const idTinTuyen = toId(params.id, 'ID tin tuyển dụng không hợp lệ');
-  const [tin] = await db.query('SELECT idUser FROM tintuyendung WHERE idTinTuyen = ?', [idTinTuyen]);
+  const [tin] = await db.query('SELECT idUser, idDuAn FROM tintuyendung WHERE idTinTuyen = ?', [idTinTuyen]);
   if (tin.length === 0) throw new HttpError(404, 'Không tìm thấy tin tuyển dụng');
-  if (tin[0].idUser !== idUser) throw new HttpError(403, 'Bạn không có quyền xem đơn ứng tuyển');
+  if (!(await canManageProjectRecruitment(tin[0].idDuAn, tin[0].idUser, idUser))) {
+    throw new HttpError(403, 'Bạn không có quyền xem đơn ứng tuyển');
+  }
 
   const [rows] = await db.query(
     `SELECT ug.idUngTuyen, ug.idUser, ug.loiNhan, ug.trangThai, ug.NgayNop,
@@ -94,17 +115,38 @@ export async function reviewApplication(req, res, params) {
   const trangThai = cleanString((await readObject(req)).trangThai);
   if (!['Accepted', 'Rejected'].includes(trangThai)) throw new HttpError(400, 'Trạng thái không hợp lệ (Accepted/Rejected)');
 
-  const [r] = await db.query(
-    `UPDATE ungtuyen SET trangThai = ?
-     WHERE idUngTuyen = ? AND idTinTuyen IN (SELECT idTinTuyen FROM tintuyendung WHERE idUser = ?)`,
-    [trangThai, idUngTuyen, idUser]
+  const [apps] = await db.query(
+    `SELECT ug.idUngTuyen, ug.idUser AS applicantId, t.idDuAn, t.idUser AS creatorId, t.tieuDe
+     FROM ungtuyen ug
+     JOIN tintuyendung t ON t.idTinTuyen = ug.idTinTuyen
+     WHERE ug.idUngTuyen = ?`,
+    [idUngTuyen]
   );
-  if (r.affectedRows === 0) throw new HttpError(404, 'Không tìm thấy đơn hoặc bạn không có quyền');
-  if (trangThai === 'Accepted') {
-    const [app] = await db.query('SELECT idUser FROM ungtuyen WHERE idUngTuyen = ?', [idUngTuyen]);
-    if (app.length) notify(app[0].idUser, 'Đơn ứng tuyển của bạn đã được duyệt');
+  if (apps.length === 0) throw new HttpError(404, 'Không tìm thấy đơn ứng tuyển');
+
+  const app = apps[0];
+  if (!(await canManageProjectRecruitment(app.idDuAn, app.creatorId, idUser))) {
+    throw new HttpError(403, 'Bạn không có quyền duyệt đơn ứng tuyển này');
   }
-  sendJson(res, 200, { success: true, message: trangThai === 'Accepted' ? 'Đã duyệt đơn' : 'Đã từ chối đơn' });
+
+  await db.query('UPDATE ungtuyen SET trangThai = ? WHERE idUngTuyen = ?', [trangThai, idUngTuyen]);
+
+  if (trangThai === 'Accepted') {
+    await db.query(
+      "INSERT IGNORE INTO thanhvienduan (idDuAn, idUser, vaiTro) VALUES (?, ?, 'nhan_vien')",
+      [app.idDuAn, app.applicantId]
+    );
+    await notify(app.applicantId, `Đơn ứng tuyển "${app.tieuDe}" đã được duyệt! Bạn đã trở thành thành viên dự án.`, '/pj_detail.html');
+    await logActivity(idUser, `Duyệt ứng viên #${app.applicantId} vào dự án từ tin "${app.tieuDe}"`, app.idDuAn);
+  } else {
+    await notify(app.applicantId, `Đơn ứng tuyển "${app.tieuDe}" chưa phù hợp ở đợt này.`);
+  }
+
+  sendJson(res, 200, {
+    success: true,
+    addedToProject: trangThai === 'Accepted',
+    message: trangThai === 'Accepted' ? 'Đã duyệt đơn và thêm ứng viên vào dự án' : 'Đã từ chối đơn'
+  });
 }
 
 // 15. Lưu tin tuyển dụng
@@ -122,20 +164,32 @@ export async function unsaveRecruitment(req, res, params) {
   sendJson(res, 200, { saved: false, message: 'Đã bỏ lưu tin' });
 }
 
-// Gợi ý ứng viên phù hợp theo kỹ năng (matching đơn giản theo từ khóa)
+// Gợi ý ứng viên phù hợp theo kỹ năng (kết hợp cả nhan_su_ky_nang và chuyenmon, loại trừ thành viên đã thuộc dự án)
 export async function suggestCandidates(req, res, params) {
   const idTinTuyen = toId(params.id, 'ID tin tuyển dụng không hợp lệ');
-  const [tin] = await db.query('SELECT yeuCau FROM tintuyendung WHERE idTinTuyen = ?', [idTinTuyen]);
+  const [tin] = await db.query('SELECT idDuAn, yeuCau FROM tintuyendung WHERE idTinTuyen = ?', [idTinTuyen]);
   if (tin.length === 0) throw new HttpError(404, 'Không tìm thấy tin tuyển dụng');
   const yeuCau = (tin[0].yeuCau || '').toLowerCase();
+  const idDuAn = tin[0].idDuAn;
 
   const [rows] = await db.query(
-    `SELECT h.idUser, COALESCE(h.HovaTen, u.userName) AS tenNguoiDung,
-            GROUP_CONCAT(c.tenKyNang SEPARATOR '|') AS kyNang
-     FROM chuyenmon c
-     JOIN hoso h ON h.idHoSo = c.idHoSo
-     JOIN user u ON u.idUser = h.idUser
-     GROUP BY h.idUser, h.HovaTen, u.userName`
+    `SELECT u.idUser,
+            COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenNguoiDung,
+            GROUP_CONCAT(DISTINCT sk.tenKyNang SEPARATOR '|') AS kyNang
+     FROM (
+       SELECT h2.idUser, c.tenKyNang
+       FROM chuyenmon c
+       JOIN hoso h2 ON h2.idHoSo = c.idHoSo
+       UNION
+       SELECT nskn.idUser, kn.tenKyNang
+       FROM nhan_su_ky_nang nskn
+       JOIN ky_nang kn ON kn.idKyNang = nskn.idKyNang
+     ) sk
+     JOIN user u ON u.idUser = sk.idUser
+     LEFT JOIN hoso h ON h.idUser = u.idUser
+     WHERE u.idUser NOT IN (SELECT tv.idUser FROM thanhvienduan tv WHERE tv.idDuAn = ?)
+     GROUP BY u.idUser, h.HovaTen, u.userName`,
+    [idDuAn]
   );
 
   const candidates = rows
