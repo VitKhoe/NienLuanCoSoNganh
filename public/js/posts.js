@@ -50,16 +50,11 @@ function toolsHtml(idUser) {
     <button type="button" class="btn btn-outline-success btn-sm" data-action="message">Nhắn tin</button>`;
 }
 function renderAvatar(avatar, name) {
-  const textContent = (name || '?').trim().charAt(0).toUpperCase();
+  const textContent = escapeHtml((name || '?').trim().charAt(0).toUpperCase());
   // Chỉ tải ảnh khi là URL hợp lệ (http/https) hoặc đường dẫn uploads;
   // bỏ qua tên file placeholder như "link_avatar_admin.jpg" để tránh lỗi 404.
-  if (!avatar || !/^(https?:\/\/|\/uploads\/)/i.test(avatar)) return;
-  try{
-    const img = '<img alt="Avatar" src="' + avatar + '">';
-    return img;
-  }catch (error){
-    return textContent;
-  }
+  if (!avatar || !/^(https?:\/\/|\/uploads\/)/i.test(avatar)) return textContent;
+  return `<img alt="Avatar" src="${escapeHtml(avatar)}">`;
 }
 
 
@@ -67,12 +62,12 @@ function renderPost(post) {
 
   let imageIds = post.imageIds?.split(",").map(Number) || [];
   const avatarUrl = post.avatar;
-  let initial = renderAvatar(avatarUrl) || (post.tenTacGia || '?').trim().charAt(0).toUpperCase() ;
+  let initial = renderAvatar(avatarUrl, post.tenTacGia);
   // 1. Render danh sách ảnh nếu mảng post.imageIds có dữ liệu
   let imagesHtml = '';
   const isOwner = post.idUser == localStorage.getItem('currentUserId'); 
   const deleteButtonHtml = isOwner
-    ? `<button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmDeletePost(${post.idPost})">
+    ? `<button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmDeletePost(${escapeHtml(post.idPost)})">
          Xóa
        </button>`
     : '';
@@ -80,7 +75,7 @@ function renderPost(post) {
     const imgTags = imageIds.map(imageId => `
       <div class="post-img-item" style="flex: 1 1 calc(50% - 8px); max-width: 100%;">
         <img 
-          src="/uploads/posts/${imageId}" 
+          src="/uploads/posts/${escapeHtml(imageId)}" 
           alt="Ảnh bài viết" 
           class="post-img" 
           loading="lazy" 
@@ -98,14 +93,14 @@ function renderPost(post) {
   
   // 2. Tra vè HTML hoàn chỉnh của bài viết
   return `
-    <article class="card post" data-id="${post.idPost}" data-user="${post.idUser}">
+    <article class="card post" data-id="${escapeHtml(post.idPost)}" data-user="${escapeHtml(post.idUser)}">
       <div class="card-body">
         <div class="post-header">
-          <div class="avatar">${initial}</div>
+          <div class="avatar" data-profile-user-id="${escapeHtml(post.idUser)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${initial}</div>
          
           <div class="post-meta">
-            <h6 class="post-author">${escapeHtml(post.tenTacGia)}</h6>
-            <small class="text-muted">${formatDateTime(post.createdAt)}</small>
+            <h6 class="post-author" data-profile-user-id="${escapeHtml(post.idUser)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(post.tenTacGia)}</h6>
+            <small class="text-muted">${escapeHtml(formatDateTime(post.createdAt))}</small>
           </div>
            ${deleteButtonHtml}
           <div class="post-tools" data-role="tools">${toolsHtml(post.idUser)}</div>

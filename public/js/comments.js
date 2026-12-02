@@ -37,20 +37,15 @@ const part = (panel, role) => panel.querySelector(`[data-role="${role}"]`);
 // ---------- Hiển thị ----------
 
 function renderAvatar(avatar, name) {
-  const textContent = (name || '?').trim().charAt(0).toUpperCase();
+  const textContent = escapeHtml((name || '?').trim().charAt(0).toUpperCase());
   // Chỉ tải ảnh khi là URL hợp lệ (http/https) hoặc đường dẫn uploads;
   // bỏ qua tên file placeholder như "link_avatar_admin.jpg" để tránh lỗi 404.
-  if (!avatar || !/^(https?:\/\/|\/uploads\/)/i.test(avatar)) return;
-  try{
-    const img = '<img alt="Avatar" src="' + avatar + '">';
-    return img;
-  }catch (error){
-    return textContent;
-  }
+  if (!avatar || !/^(https?:\/\/|\/uploads\/)/i.test(avatar)) return textContent;
+  return `<img alt="Avatar" src="${escapeHtml(avatar)}">`;
 }
 
 function renderComment(comment, me, repliesHtml) {
-  const initial = renderAvatar(comment.avatar) || (comment.tenNguoiBinhLuan || '?').trim().charAt(0).toUpperCase() ;
+  const initial = renderAvatar(comment.avatar, comment.tenNguoiBinhLuan);
   const own = me && comment.idUser === me.idUser;
   const ownButtons = own
     ? `<button type="button" class="btn outline link-button" data-action="edit">Sửa</button>
@@ -68,16 +63,16 @@ function renderComment(comment, me, repliesHtml) {
     : '';
 
   return `
-    <li class="comment" data-id="${comment.idComment}" style="list-style: none;">
+    <li class="comment" data-id="${escapeHtml(comment.idComment)}" style="list-style: none;">
       <div class="comment-body">
         <div class="d-flex align-items-center gap-2 mb-1">
-  <div class="avatar" style="width: 32px; height: 32px; font-size: 13px;">${initial}</div>
-  <strong class="comment-author">${escapeHtml(comment.tenNguoiBinhLuan)}</strong>
+  <div class="avatar" data-profile-user-id="${escapeHtml(comment.idUser)}" style="width: 32px; height: 32px; font-size: 13px; cursor:pointer" title="Xem hồ sơ năng lực">${initial}</div>
+  <strong class="comment-author" data-profile-user-id="${escapeHtml(comment.idUser)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(comment.tenNguoiBinhLuan)}</strong>
 </div>
         ${textHtml}
         ${imageHtml}
         <div class="comment-meta">
-          <small class="text-muted">${formatDateTime(comment.createdAt)}</small>
+          <small class="text-muted">${escapeHtml(formatDateTime(comment.createdAt))}</small>
           <button type="button" class="btn outline link-button" data-action="reply">Trả lời</button>
           ${ownButtons}
         </div>

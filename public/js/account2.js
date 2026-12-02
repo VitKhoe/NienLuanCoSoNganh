@@ -1,4 +1,5 @@
 import {
+  getCurrentUser,
   getAllSkillsCatalog,
   getMyCompetency,
   saveMySkill,
@@ -529,7 +530,14 @@ window.removeKinhNghiemItem = async function (id) {
 // =========================================================================
 // 6. KHỞI TẠO KHI TRANG TẢI XONG
 // =========================================================================
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  const viewedId = Number(new URLSearchParams(window.location.search).get('id') || 0);
+  if (viewedId > 0) {
+    const me = await getCurrentUser().catch(() => null);
+    if (!me || Number(me.idUser) !== viewedId) {
+      return;
+    }
+  }
   initSkillEvents();
   initCertEvents();
   initHocVanEvents();

@@ -4,6 +4,7 @@
  */
 
 import { initNavbar } from './navbar.js';
+import './main.js';
 import {
   ensureLoggedIn,
   getProjectDetail,
@@ -40,12 +41,14 @@ let currentUserId = localStorage.getItem('currentUserId') ? Number(localStorage.
 let currentProject = null;
 let projectsListCache = [];
 let currentTasks = [];
+let membersPerformanceMap = new Map();
 
 // Trạng thái giao diện không gian làm việc
 let activeTab = 'tasks';       // 'tasks' | 'members' | 'docs' | 'recruitments' | 'activity'
 let taskViewMode = 'kanban';   // 'kanban' | 'list'
 let taskFilterKeyword = '';
 let taskFilterPriority = 'all';
+let taskFilterMember = 'all';
 let taskFilterOnlyMine = false;
 let taskFilterOverdue = false;
 let draggedTaskId = null;
@@ -60,6 +63,15 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function renderClickableAvatarHtml(avatar, name, uid) {
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+  const validAvatar = avatar && /^(https?:\/\/|\/uploads\/)/i.test(String(avatar));
+  if (validAvatar) {
+    return `<span class="d-inline-flex align-items-center justify-content-center rounded-circle overflow-hidden bg-light border flex-shrink-0" data-profile-user-id="${escapeHtml(uid)}" style="width:30px;height:30px;cursor:pointer" title="Xem hồ sơ năng lực"><img src="${escapeHtml(avatar)}" alt="${escapeHtml(name || 'Avatar')}" style="width:100%;height:100%;object-fit:cover;"></span>`;
+  }
+  return `<span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary fw-semibold flex-shrink-0" data-profile-user-id="${escapeHtml(uid)}" style="width:30px;height:30px;font-size:12.5px;cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(initial)}</span>`;
 }
 
 function formatDateVN(isoStr) {
@@ -128,13 +140,16 @@ function getPriorityMeta(uuTien) {
 
 function getMyProjectPermissions(project) {
   const uid = Number(currentUserId || localStorage.getItem('currentUserId'));
-  const isOwner = Boolean(project && Number(project.idUserTao) === uid);
+  const isOwner = Boolean(project && Number(project.idUserTao) === Number(uid));
+  console.log({ uid, idUserTao: project?.idUserTao, trangThai: project?.trangThai, isOwner });
   const memberObj = (project?.thanhVien || []).find((m) => Number(m.idUser) === uid);
   const myRole = isOwner ? 'quan_ly' : (memberObj?.vaiTro || null);
+  const isCompleted = project?.trangThai === 'completed';
   const canManage = isOwner || myRole === 'quan_ly';
-  const canEditWork = canManage || myRole === 'nhan_vien';
+  const canReview = canManage || myRole === 'nhan_vien';
+  const canEditWork = !isCompleted && canReview;
   const isGuest = myRole === 'khach';
-  return { uid, isOwner, myRole, canManage, canEditWork, isGuest };
+  return { uid, isOwner, myRole, canManage, canEditWork, canReview, isGuest };
 }
 
 // ==========================================
@@ -318,10 +333,14 @@ window.selectProject = async function (idDuAn, keepTab = false) {
   if (!panel) return;
 
   const sameProject = currentProject && Number(currentProject.idDuAn) === Number(idDuAn);
+  if (!sameProject) {
+    membersPerformanceMap = new Map();
+  }
   if (!sameProject && !keepTab) {
     activeTab = 'tasks';
     taskFilterKeyword = '';
     taskFilterPriority = 'all';
+    taskFilterMember = 'all';
     taskFilterOnlyMine = false;
     taskFilterOverdue = false;
   }
@@ -331,7 +350,8 @@ window.selectProject = async function (idDuAn, keepTab = false) {
   try {
     const [projectDetail, tasksData] = await Promise.all([
       getProjectDetail(idDuAn),
-      fetchTasksByProject(idDuAn)
+      fetchTasksByProject(idDuAn),
+      fetchMembersPerformance(idDuAn)
     ]);
     currentProject = projectDetail;
     currentTasks = tasksData || [];
@@ -347,10 +367,17 @@ window.selectProject = async function (idDuAn, keepTab = false) {
   }
 };
 
-window.switchPmTab = function (tabName) {
+window.switchPmTab = async function (tabName) {
   activeTab = tabName;
   if (currentProject) {
     renderProjectDetail(currentProject, currentTasks);
+    if (tabName === 'members') {
+      await fetchMembersPerformance(currentProject.idDuAn);
+      if (activeTab === 'members' && currentProject) {
+        const container = document.getElementById('pmTabBody');
+        if (container) renderMembersTab(container);
+      }
+    }
   }
 };
 
@@ -359,17 +386,30 @@ window.setTaskViewMode = function (mode) {
   renderActiveTabContent();
 };
 
-function renderMemberSkills(m) {
-  const skills = (m.kyNang || m.kyNangRaw || []).filter(Boolean);
-  if (skills.length > 0) {
-    return skills
-      .map((sk) => `<span class="badge bg-light text-dark border me-1 fw-normal">${escapeHtml(sk.tenKyNang)} (Lv.${sk.capDo})</span>`)
-      .join('');
+function formatRatingText(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '0';
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+async function fetchMembersPerformance(idDuAn) {
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(idDuAn)}/members-performance`);
+    if (!res.ok) return [];
+    const payload = await res.json();
+    const list = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []);
+    const nextMap = new Map();
+    list.forEach((item) => {
+      if (item && item.idUser != null) {
+        nextMap.set(Number(item.idUser), item);
+      }
+    });
+    membersPerformanceMap = nextMap;
+    return list;
+  } catch (err) {
+    console.error('Lỗi khi tải hiệu suất thành viên:', err);
+    return [];
   }
-  if (m.danhSachKyNang) {
-    return `<small class="text-muted">${escapeHtml(m.danhSachKyNang)}</small>`;
-  }
-  return '<small class="text-muted fst-italic">Chưa kê khai kỹ năng</small>';
 }
 
 function renderProjectDetail(p, tasks = []) {
@@ -506,6 +546,11 @@ function getFilteredTasks() {
     if (taskFilterPriority !== 'all' && (t.uuTien || 'Thap') !== taskFilterPriority) {
       return false;
     }
+    if (taskFilterMember !== 'all') {
+      const targetUid = Number(taskFilterMember);
+      const assigned = (t.assignedUsers || []).some((u) => Number(typeof u === 'object' ? u.idUser : u) === targetUid);
+      if (!assigned) return false;
+    }
     if (taskFilterOnlyMine) {
       const assigned = (t.assignedUsers || []).some((u) => Number(u.idUser ?? u) === uid);
       if (!assigned) return false;
@@ -585,9 +630,11 @@ function renderTasksTab(container) {
           return `
             <div class="pm-kanban-col"
                  data-status="${col.key}"
+                 ${perms.canEditWork ? `
                  ondragover="onKanbanDragOver(event)"
                  ondragleave="onKanbanDragLeave(event)"
-                 ondrop="onKanbanDrop(event, '${col.key}')">
+                 ondrop="onKanbanDrop(event, '${col.key}')"
+                 ` : ''}>
               <div class="pm-kanban-col-head">
                 <span>${col.title}</span>
                 <span class="pm-kanban-count">${items.length}</span>
@@ -623,6 +670,14 @@ function renderTasksTab(container) {
           <option value="Cao" ${taskFilterPriority === 'Cao' ? 'selected' : ''}>Cao</option>
           <option value="Thap" ${taskFilterPriority === 'Thap' ? 'selected' : ''}>Thấp</option>
         </select>
+        <select id="pmTaskMember" class="form-select form-select-sm" style="width:auto;">
+          <option value="all" ${taskFilterMember === 'all' ? 'selected' : ''}>Mọi thành viên</option>
+          ${(currentProject?.thanhVien || []).map((m) => `
+            <option value="${m.idUser}" ${String(taskFilterMember) === String(m.idUser) ? 'selected' : ''}>
+              ${escapeHtml(m.tenThanhVien || `User #${m.idUser}`)}
+            </option>
+          `).join('')}
+        </select>
         <label class="btn btn-sm ${taskFilterOnlyMine ? 'btn-primary' : 'btn-outline-secondary'}" style="margin:0;cursor:pointer;">
           <input type="checkbox" id="pmFilterMine" hidden ${taskFilterOnlyMine ? 'checked' : ''}> Việc của tôi
         </label>
@@ -654,6 +709,10 @@ function renderTasksTab(container) {
     taskFilterPriority = e.target.value;
     renderTasksTab(container);
   });
+  document.getElementById('pmTaskMember')?.addEventListener('change', (e) => {
+    taskFilterMember = e.target.value;
+    renderTasksTab(container);
+  });
   document.getElementById('pmFilterMine')?.addEventListener('change', (e) => {
     taskFilterOnlyMine = e.target.checked;
     renderTasksTab(container);
@@ -666,12 +725,17 @@ function renderTasksTab(container) {
 
 // Kéo-thả Kanban & đổi nhanh trạng thái
 window.onTaskDragStart = function (event, idTask) {
+  if (!getMyProjectPermissions(currentProject).canEditWork) {
+    event.preventDefault();
+    return;
+  }
   draggedTaskId = Number(idTask);
   event.dataTransfer.effectAllowed = 'move';
   event.dataTransfer.setData('text/plain', String(idTask));
 };
 
 window.onKanbanDragOver = function (event) {
+  if (!getMyProjectPermissions(currentProject).canEditWork) return;
   event.preventDefault();
   event.currentTarget.classList.add('is-drag-over');
 };
@@ -683,6 +747,7 @@ window.onKanbanDragLeave = function (event) {
 window.onKanbanDrop = async function (event, newStatus) {
   event.preventDefault();
   event.currentTarget.classList.remove('is-drag-over');
+  if (!getMyProjectPermissions(currentProject).canEditWork) return;
   const idTask = Number(event.dataTransfer.getData('text/plain') || draggedTaskId);
   draggedTaskId = null;
   if (!idTask) return;
@@ -690,6 +755,7 @@ window.onKanbanDrop = async function (event, newStatus) {
 };
 
 window.quickChangeTaskStatus = async function (idTask, newStatus) {
+  if (!getMyProjectPermissions(currentProject).canEditWork) return;
   const task = currentTasks.find((t) => Number(t.idTask) === Number(idTask));
   if (!task || task.trangThai === newStatus) return;
 
@@ -709,53 +775,109 @@ window.quickChangeTaskStatus = async function (idTask, newStatus) {
 };
 
 // ==========================================
-// TAB 2: THÀNH VIÊN & PHÂN QUYỀN RBAC
+// TAB 2: THÀNH VIÊN & PHÂN QUYỀN RBAC + HỒ SƠ NĂNG LỰC
 // ==========================================
 function renderMembersTab(container) {
   const p = currentProject;
   const perms = getMyProjectPermissions(p);
   const isCompleted = p.trangThai === 'completed';
+  const sortedMembers = [...(p.thanhVien || [])].sort((a, b) => {
+    const scoreA = Number(membersPerformanceMap.get(Number(a.idUser))?.contributionScore ?? -1);
+    const scoreB = Number(membersPerformanceMap.get(Number(b.idUser))?.contributionScore ?? -1);
+    return scoreB - scoreA;
+  });
 
   container.innerHTML = `
     <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       <div>
-        <h5 class="mb-0">Đội ngũ dự án (${(p.thanhVien || []).length} thành viên)</h5>
+        <h5 class="mb-0">Đội ngũ dự án (${escapeHtml(sortedMembers.length)} thành viên)</h5>
         ${!isCompleted ? `<small class="text-muted">Chuyển dự án sang trạng thái <b>Hoàn thành</b> để mở đánh giá thành viên cuối dự án.</small>` : ''}
       </div>
       ${perms.canManage ? `<button class="btn btn-sm btn-primary" onclick="openAddMemberModal()">+ Thêm / Phân quyền</button>` : ''}
     </div>
 
     <ul class="member-list-items">
-      ${(p.thanhVien || []).map((m) => {
-        const isProjectCreator = Number(m.idUser) === Number(p.idUserTao);
-        const isMe = Number(m.idUser) === perms.uid;
+      ${sortedMembers.map((m) => {
+        const uid = Number(m.idUser);
+        const perf = membersPerformanceMap.get(uid);
+        const isProjectCreator = Boolean(perf?.isOwner) || uid === Number(p.idUserTao);
+        const isMe = uid === perms.uid;
+        const memberTasks = (currentTasks || []).filter((t) =>
+          (t.assignedUsers || []).some((u) => Number(typeof u === 'object' ? u.idUser : u) === uid)
+        );
+        const totalTasks = Number(perf?.totalTasks ?? memberTasks.length);
+        const doneTasks = Number(perf?.doneTasks ?? memberTasks.filter((t) => t.trangThai === 'Done').length);
+        const overdueTasks = Number(perf?.overdueTasks ?? memberTasks.filter((t) => isTaskOverdue(t)).length);
+        const completionRate = Number(perf?.completionRate ?? (totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0));
+        const contributionScore = Number(perf?.contributionScore ?? 0);
+        const reviewCount = Number(perf?.reviewCount ?? 0);
+        const avgRating = perf?.avgRating != null ? Number(perf.avgRating) : null;
+        const skills = Array.isArray(perf?.skills)
+          ? perf.skills
+          : (m.kyNang || m.kyNangRaw || []).filter(Boolean);
+        const topSkills = skills.slice(0, 3);
+        const displayName = m.tenThanhVien || perf?.tenThanhVien || perf?.userName || `User #${uid}`;
+        const memberAvatar = m.avatar || perf?.avatar || '';
+
         return `
           <li class="member-item-row">
             <div class="member-info">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong>${escapeHtml(m.tenThanhVien || `User #${m.idUser}`)}</strong>
-                <span class="role-badge">${isProjectCreator ? 'Trưởng dự án' : getRoleLabel(m.vaiTro)}</span>
-                ${m.diemDanhGia ? `<span class="rating-badge" title="${escapeHtml(m.nhanXetDanhGia || '')}">Điểm: ${m.diemDanhGia}/5</span>` : ''}
+                ${renderClickableAvatarHtml(memberAvatar, displayName, uid)}
+                <strong data-profile-user-id="${escapeHtml(uid)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(displayName)}</strong>
+                <span class="role-badge">${escapeHtml(isProjectCreator ? 'Trưởng dự án' : getRoleLabel(m.vaiTro))}</span>
+                ${m.diemDanhGia ? `<span class="rating-badge" title="${escapeHtml(m.nhanXetDanhGia || '')}">Điểm dự án: ${escapeHtml(m.diemDanhGia)}/5</span>` : ''}
               </div>
-              <div class="mt-1">${renderMemberSkills(m)}</div>
+
+              <div class="mt-1" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${topSkills.length > 0
+                  ? topSkills.map((sk) => `
+                      <span class="badge bg-light text-dark border fw-normal" style="font-size:11.5px;">
+                        ${escapeHtml(sk.tenKyNang)}${sk.daXacThuc ? ' <span class="text-success fw-bold" title="Đã xác thực">✓</span>' : ''}
+                      </span>
+                    `).join('')
+                  : '<small class="text-muted fst-italic">Chưa kê khai kỹ năng</small>'
+                }
+                <span class="badge bg-light text-dark border fw-normal" style="font-size:11.5px;">
+                  ${escapeHtml(doneTasks)}/${escapeHtml(totalTasks)} · ${escapeHtml(completionRate)}%
+                </span>
+                <span class="badge border fw-semibold" style="font-size:11.5px;background:#eef2ff;color:#3730a3;">
+                  ${escapeHtml(contributionScore)} đ
+                </span>
+                ${overdueTasks > 0 ? `
+                  <span class="badge bg-danger text-white" style="font-size:11.5px;">
+                    ${escapeHtml(overdueTasks)} task quá hạn
+                  </span>
+                ` : ''}
+                ${reviewCount > 0 && avgRating != null ? `
+                  <span class="badge bg-warning text-dark" style="font-size:11.5px;">
+                    ${escapeHtml(formatRatingText(avgRating))} ★ (${escapeHtml(reviewCount)})
+                  </span>
+                ` : ''}
+                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11.5px;padding:1px 8px;"
+                        onclick="openMemberPerformanceModal(${escapeHtml(uid)})">
+                  Xem năng lực
+                </button>
+              </div>
             </div>
 
             <div class="member-actions-btns" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               ${perms.canManage && !isProjectCreator ? `
                 <select class="form-select form-select-sm" style="width:auto;font-size:12px;"
-                        onchange="quickChangeMemberRole(${m.idUser}, this.value)">
+                        onchange="quickChangeMemberRole(${escapeHtml(uid)}, this.value)">
                   <option value="quan_ly" ${m.vaiTro === 'quan_ly' ? 'selected' : ''}>Quản lý</option>
                   <option value="nhan_vien" ${m.vaiTro === 'nhan_vien' ? 'selected' : ''}>Nhân viên</option>
                   <option value="khach" ${m.vaiTro === 'khach' ? 'selected' : ''}>Khách (Chỉ xem)</option>
                 </select>
               ` : ''}
 
-              ${perms.canEditWork && isCompleted && !isMe ? `
-                <button class="btn btn-xs btn-outline" onclick="openReviewModal(${m.idUser}, '${escapeHtml(m.tenThanhVien || '')}')">Đánh giá</button>
+              ${perms.canReview && isCompleted && !isMe ? `
+                <button class="btn btn-xs btn-outline" data-name="${escapeHtml(m.tenThanhVien || '')}"
+                        onclick="openReviewModal(${escapeHtml(uid)}, this.dataset.name)">Đánh giá</button>
               ` : ''}
 
               ${perms.canManage && !isProjectCreator && !isMe ? `
-                <button class="btn btn-xs btn-danger" onclick="handleRemoveMember(${m.idUser}, ${p.idDuAn})">Xóa</button>
+                <button class="btn btn-xs btn-danger" onclick="handleRemoveMember(${escapeHtml(uid)}, ${escapeHtml(p.idDuAn)})">Xóa</button>
               ` : ''}
             </div>
           </li>
@@ -764,6 +886,218 @@ function renderMembersTab(container) {
     </ul>
   `;
 }
+
+function ensureMemberPerformanceModal() {
+  let modalEl = document.getElementById('memberPerformanceModal');
+  if (modalEl) return modalEl;
+
+  modalEl = document.createElement('div');
+  modalEl.className = 'modal fade';
+  modalEl.id = 'memberPerformanceModal';
+  modalEl.tabIndex = -1;
+  modalEl.setAttribute('aria-labelledby', 'memberPerformanceModalLabel');
+  modalEl.setAttribute('aria-hidden', 'true');
+  modalEl.setAttribute('hidden', '');
+  modalEl.innerHTML = `
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="memberPerformanceModalLabel">Hồ sơ năng lực thành viên</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng" onclick="closeMemberPerformanceModal()"></button>
+        </div>
+        <div class="modal-body" id="memberPerformanceModalBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" onclick="closeMemberPerformanceModal()">Đóng</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modalEl.addEventListener('click', (e) => {
+    if (e.target === modalEl && window.bootstrap?.Modal) {
+      e.stopPropagation();
+    }
+  });
+  modalEl.addEventListener('hidden.bs.modal', () => {
+    modalEl.setAttribute('hidden', '');
+  });
+
+  document.body.appendChild(modalEl);
+  return modalEl;
+}
+
+window.closeMemberPerformanceModal = function () {
+  const modalEl = document.getElementById('memberPerformanceModal');
+  if (!modalEl) return;
+  if (window.bootstrap?.Modal) {
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+  } else {
+    closeModal('memberPerformanceModal');
+  }
+};
+
+window.openMemberPerformanceModal = async function (idUser) {
+  const uid = Number(idUser);
+  if (!currentProject) return;
+
+  if (!membersPerformanceMap.has(uid)) {
+    await fetchMembersPerformance(currentProject.idDuAn);
+  }
+
+  const perf = membersPerformanceMap.get(uid) || {};
+  const member = (currentProject.thanhVien || []).find((m) => Number(m.idUser) === uid) || {};
+  const isOwner = Boolean(perf.isOwner) || uid === Number(currentProject.idUserTao);
+  const displayName = perf.tenThanhVien || member.tenThanhVien || perf.userName || `User #${uid}`;
+  const email = perf.email || member.email || '';
+  const roleText = isOwner ? 'Trưởng dự án' : getRoleLabel(perf.vaiTro || member.vaiTro);
+
+  const memberTasks = (currentTasks || []).filter((t) =>
+    (t.assignedUsers || []).some((u) => Number(typeof u === 'object' ? u.idUser : u) === uid)
+  );
+
+  const totalTasks = Number(perf.totalTasks ?? memberTasks.length);
+  const doneTasks = Number(perf.doneTasks ?? memberTasks.filter((t) => t.trangThai === 'Done').length);
+  const overdueTasks = Number(perf.overdueTasks ?? memberTasks.filter((t) => isTaskOverdue(t)).length);
+  const completionRate = Number(perf.completionRate ?? (totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0));
+  const urgentHighDone = Number(
+    perf.urgentHighDone ??
+    memberTasks.filter((t) => t.trangThai === 'Done' && (t.uuTien === 'Gap' || t.uuTien === 'Cao')).length
+  );
+  const contributionScore = Number(perf.contributionScore ?? 0);
+  const totalProjects = Number(perf.totalProjects ?? 1);
+  const reviewCount = Number(perf.reviewCount ?? 0);
+  const avgRating = perf.avgRating != null && reviewCount > 0 ? `${formatRatingText(perf.avgRating)} ★` : 'Chưa có ★';
+  const commentCount = Number(perf.commentCount ?? 0);
+  const lastActiveText = perf.lastActiveAt ? formatDateTimeVN(perf.lastActiveAt) : 'Chưa ghi nhận';
+  const skills = Array.isArray(perf.skills)
+    ? perf.skills
+    : (member.kyNang || member.kyNangRaw || []).filter(Boolean);
+  const recentReviews = Array.isArray(perf.recentReviews) ? perf.recentReviews : [];
+
+  const modalEl = ensureMemberPerformanceModal();
+  const bodyEl = document.getElementById('memberPerformanceModalBody');
+  if (!bodyEl) return;
+
+  bodyEl.innerHTML = `
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 pb-2 border-bottom">
+      <div>
+        <h6 class="mb-1 fw-bold">${escapeHtml(displayName)}</h6>
+        <div class="small text-muted">
+          ${perf.userName ? `@${escapeHtml(perf.userName)} · ` : ''}
+          ${email ? `${escapeHtml(email)} · ` : ''}
+          <span class="badge bg-light text-dark border">${escapeHtml(roleText)}</span>
+        </div>
+      </div>
+      <span class="badge border px-2 py-1" style="background:#eef2ff;color:#3730a3;font-size:13px;">
+        Điểm đóng góp: ${escapeHtml(contributionScore)} đ
+      </span>
+    </div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="p-2 border rounded bg-light text-center h-100">
+          <div class="fw-bold fs-5 text-primary">${escapeHtml(completionRate)}%</div>
+          <div class="small text-muted">Tỷ lệ hoàn thành (${escapeHtml(doneTasks)}/${escapeHtml(totalTasks)})</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="p-2 border rounded bg-light text-center h-100">
+          <div class="fw-bold fs-5 text-success">${escapeHtml(urgentHighDone)}</div>
+          <div class="small text-muted">Task Gấp/Cao đã xong</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="p-2 border rounded bg-light text-center h-100">
+          <div class="fw-bold fs-5 ${overdueTasks > 0 ? 'text-danger' : 'text-dark'}">${escapeHtml(overdueTasks)}</div>
+          <div class="small text-muted">Task quá hạn</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="p-2 border rounded bg-light text-center h-100">
+          <div class="fw-bold fs-6 text-warning">${escapeHtml(avgRating)} <span class="text-secondary fw-normal">/ ${escapeHtml(totalProjects)} dự án</span></div>
+          <div class="small text-muted">Điểm sao lịch sử (${escapeHtml(reviewCount)} đánh giá)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <h6 class="mb-0 fw-semibold">Kỹ năng & Độ chủ động</h6>
+        <div class="small text-muted">
+          <span class="badge bg-light text-dark border fw-normal">${escapeHtml(commentCount)} bình luận</span>
+          <span class="badge bg-light text-dark border fw-normal ms-1">Hoạt động gần nhất: ${escapeHtml(lastActiveText)}</span>
+        </div>
+      </div>
+      ${skills.length > 0 ? `
+        <div class="d-flex flex-wrap gap-2">
+          ${skills.map((sk) => `
+            <div class="border rounded px-2 py-1 bg-white small">
+              <strong>${escapeHtml(sk.tenKyNang)}</strong>
+              ${sk.nhomNganh ? `<span class="text-muted">(${escapeHtml(sk.nhomNganh)})</span>` : ''}
+              · Cấp ${escapeHtml(sk.capDo ?? '—')}
+              · ${escapeHtml(sk.soNamKinhNghiem ?? 0)} năm
+              · ${sk.daXacThuc
+                ? '<span class="text-success fw-semibold">✓ Đã xác thực</span>'
+                : '<span class="text-muted">Chưa xác thực</span>'}
+            </div>
+          `).join('')}
+        </div>
+      ` : '<p class="text-muted small fst-italic mb-0">Thành viên chưa kê khai kỹ năng.</p>'}
+    </div>
+
+    <div class="mb-3">
+      <h6 class="mb-2 fw-semibold">Công việc trong dự án hiện tại (${escapeHtml(memberTasks.length)})</h6>
+      ${memberTasks.length > 0 ? `
+        <div class="list-group list-group-flush border rounded" style="max-height:200px;overflow-y:auto;">
+          ${memberTasks.map((t) => {
+            const prio = getPriorityMeta(t.uuTien);
+            const overdue = isTaskOverdue(t);
+            return `
+              <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 small">
+                <div>
+                  <strong>${escapeHtml(t.tenTask)}</strong>
+                  <span class="pm-priority-badge ${escapeHtml(prio.cls)} ms-1">${escapeHtml(prio.label)}</span>
+                  ${overdue ? '<span class="badge bg-danger ms-1">Quá hạn</span>' : ''}
+                </div>
+                <div class="text-muted">
+                  Hạn: ${escapeHtml(t.deadLine ? formatDateVN(t.deadLine) : 'Không hạn')}
+                  · <span class="badge bg-light text-dark border">${escapeHtml(t.trangThai || 'Todo')}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '<p class="text-muted small fst-italic mb-0">Chưa được giao công việc nào trong dự án hiện tại.</p>'}
+    </div>
+
+    <div>
+      <h6 class="mb-2 fw-semibold">Lịch sử đánh giá từ các dự án khác (${escapeHtml(recentReviews.length)})</h6>
+      ${recentReviews.length > 0 ? `
+        <div class="list-group list-group-flush border rounded" style="max-height:200px;overflow-y:auto;">
+          ${recentReviews.map((rv) => `
+            <div class="list-group-item py-2 small">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <strong>${escapeHtml(rv.tenDuAn || `Dự án #${rv.idDuAn || ''}`)}</strong>
+                <span class="badge bg-warning text-dark">${escapeHtml(rv.diem)} ★</span>
+              </div>
+              <div class="text-muted" style="font-size:12px;">Người đánh giá: ${escapeHtml(rv.tenNguoiDanhGia || `User #${rv.idNguoiDanhGia || ''}`)}</div>
+              ${rv.nhanXet ? `<div class="mt-1">${escapeHtml(rv.nhanXet)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      ` : '<p class="text-muted small fst-italic mb-0">Chưa có đánh giá từ các dự án khác.</p>'}
+    </div>
+  `;
+
+  modalEl.removeAttribute('hidden');
+  if (window.bootstrap?.Modal) {
+    modalEl.classList.add('fade');
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  } else {
+    modalEl.classList.remove('fade');
+    openModal('memberPerformanceModal');
+  }
+};
 
 window.quickChangeMemberRole = async function (targetUserId, vaiTro) {
   if (!currentProject) return;
@@ -786,7 +1120,7 @@ window.quickChangeMemberRole = async function (targetUserId, vaiTro) {
 // ==========================================
 // TAB 3: VĂN KIỆN GOOGLE DRIVE & KHO TỆP DỰ ÁN
 // ==========================================
-function renderVanKienTable(documents, { idDuAn, canManage = false } = {}) {
+function renderVanKienTable(documents, { idDuAn, canManage = false, canEditWork = true } = {}) {
   if (!Array.isArray(documents) || documents.length === 0) {
     return `<p class="text-muted fst-italic p-3 bg-light rounded mb-0">Chưa có văn kiện Google Drive nào được gắn vào dự án.</p>`;
   }
@@ -813,7 +1147,7 @@ function renderVanKienTable(documents, { idDuAn, canManage = false } = {}) {
         <a href="${escapeHtml(doc.drive_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline" style="text-decoration: none;">
           Mở Drive
         </a>
-        ${(canManage || Number(doc.user_id) === uid) ? `
+        ${canEditWork && (canManage || Number(doc.user_id) === uid) ? `
           <button type="button" class="btn btn-xs btn-danger" onclick="handleDeleteDocument(${doc.van_kien_id}, ${idDuAn})" title="Gỡ liên kết">Xóa</button>
         ` : ''}
       </td>
@@ -870,12 +1204,12 @@ async function renderDocsTab(container) {
   `;
 
   await Promise.all([
-    loadProjectDocuments(p.idDuAn, perms.canManage),
-    loadUploadedProjectFiles(p.idDuAn, perms.canManage)
+    loadProjectDocuments(p.idDuAn, perms.canManage, perms.canEditWork),
+    loadUploadedProjectFiles(p.idDuAn, perms.canManage && perms.canEditWork)
   ]);
 }
 
-async function loadProjectDocuments(idDuAn, canManage = false) {
+async function loadProjectDocuments(idDuAn, canManage = false, canEditWork = true) {
   const container = document.getElementById('projectDocumentsContainer');
   const countBadge = document.getElementById('docCountBadge');
   if (!container) return;
@@ -884,7 +1218,7 @@ async function loadProjectDocuments(idDuAn, canManage = false) {
     const res = await fetchProjectDocuments(idDuAn);
     const documents = Array.isArray(res) ? res : (res?.data || []);
     if (countBadge) countBadge.textContent = `Văn kiện Google Drive (${documents.length})`;
-    container.innerHTML = renderVanKienTable(documents, { idDuAn, canManage });
+    container.innerHTML = renderVanKienTable(documents, { idDuAn, canManage, canEditWork });
   } catch (err) {
     console.error('Lỗi tải văn kiện dự án:', err);
     container.innerHTML = `<p class="text-danger small">Không thể tải danh sách văn kiện.</p>`;
@@ -931,7 +1265,7 @@ window.handleUploadProjectFile = async function (idDuAn) {
     inp.value = '';
     showToast('Đã tải tệp lên dự án');
     const perms = getMyProjectPermissions(currentProject);
-    await loadUploadedProjectFiles(idDuAn, perms.canManage);
+    await loadUploadedProjectFiles(idDuAn, perms.canManage && perms.canEditWork);
   } catch (err) {
     showToast(err.message || 'Lỗi khi tải tệp lên dự án', 'error');
   }
@@ -943,7 +1277,7 @@ window.handleDeleteProjectFile = async function (idFile, idDuAn) {
     await deleteProjectFile(idFile);
     showToast('Đã xóa tệp dự án');
     const perms = getMyProjectPermissions(currentProject);
-    await loadUploadedProjectFiles(idDuAn, perms.canManage);
+    await loadUploadedProjectFiles(idDuAn, perms.canManage && perms.canEditWork);
   } catch (err) {
     showToast(err.message || 'Không thể xóa tệp', 'error');
   }
@@ -955,7 +1289,7 @@ window.handleDeleteDocument = async function (vanKienId, idDuAn) {
     await deleteProjectDocument(vanKienId);
     showToast('Đã gỡ liên kết văn kiện');
     const perms = getMyProjectPermissions(currentProject);
-    await loadProjectDocuments(idDuAn, perms.canManage);
+    await loadProjectDocuments(idDuAn, perms.canManage, perms.canEditWork);
   } catch (err) {
     showToast(err.message || 'Không thể gỡ liên kết văn kiện', 'error');
   }
@@ -1028,20 +1362,29 @@ window.loadJobApplicants = async function (idTinTuyen) {
     box.innerHTML = `
       <div class="p-2 bg-light rounded">
         <strong class="small d-block mb-2">Danh sách đơn ứng tuyển:</strong>
-        ${apps.map((a) => `
+        ${apps.map((a) => {
+          const applicantUid = a.idUser ?? a.idNguoiDung ?? a.user_id ?? '';
+          const profileAttrs = applicantUid
+            ? `data-profile-user-id="${escapeHtml(applicantUid)}" style="cursor:pointer" title="Xem hồ sơ năng lực"`
+            : '';
+          return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #e2e8f0;">
             <div class="small">
-              <strong>${escapeHtml(a.tenNguoiDung)}</strong> <span class="text-muted">(${escapeHtml(a.email)})</span>
-              ${a.loiNhan ? `<div class="text-muted">"${escapeHtml(a.loiNhan)}"</div>` : ''}
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${applicantUid ? renderClickableAvatarHtml(a.avatar, a.tenNguoiDung, applicantUid) : ''}
+                <strong ${profileAttrs}>${escapeHtml(a.tenNguoiDung)}</strong> <span class="text-muted">(${escapeHtml(a.email)})</span>
+              </div>
+              ${a.loiNhan ? `<div class="text-muted mt-1">"${escapeHtml(a.loiNhan)}"</div>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:4px;">
               ${a.trangThai === 'Pending' ? `
-                <button type="button" class="btn btn-xs btn-success" onclick="handleReviewApplicant(${a.idUngTuyen}, 'Accepted', ${idTinTuyen})">Duyệt vào dự án</button>
-                <button type="button" class="btn btn-xs btn-danger" onclick="handleReviewApplicant(${a.idUngTuyen}, 'Rejected', ${idTinTuyen})">Từ chối</button>
+                <button type="button" class="btn btn-xs btn-success" onclick="handleReviewApplicant(${escapeHtml(a.idUngTuyen)}, 'Accepted', ${escapeHtml(idTinTuyen)})">Duyệt vào dự án</button>
+                <button type="button" class="btn btn-xs btn-danger" onclick="handleReviewApplicant(${escapeHtml(a.idUngTuyen)}, 'Rejected', ${escapeHtml(idTinTuyen)})">Từ chối</button>
               ` : `<span class="badge ${a.trangThai === 'Accepted' ? 'bg-success' : 'bg-secondary'}">${a.trangThai === 'Accepted' ? 'Đã duyệt' : 'Đã từ chối'}</span>`}
             </div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `;
   } catch (err) {
@@ -1078,13 +1421,16 @@ window.loadSuggestedCandidates = async function (idTinTuyen) {
         ${list.map((c) => `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #e2e8f0;">
             <div class="small">
-              <strong>${escapeHtml(c.tenNguoiDung)}</strong>
-              <span class="badge bg-success ms-1">Khớp ${c.soKyNangKhop} kỹ năng</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${renderClickableAvatarHtml(c.avatar, c.tenNguoiDung, c.idUser)}
+                <strong data-profile-user-id="${escapeHtml(c.idUser)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(c.tenNguoiDung)}</strong>
+                <span class="badge bg-success">Khớp ${escapeHtml(c.soKyNangKhop)} kỹ năng</span>
+              </div>
               <div class="mt-1">
                 ${(c.kyNangKhop || []).map((k) => `<span class="badge bg-light text-dark border me-1">${escapeHtml(k)}</span>`).join('')}
               </div>
             </div>
-            <button type="button" class="btn btn-xs btn-primary" onclick="quickInviteCandidate(${c.idUser})">+ Thêm vào dự án</button>
+            <button type="button" class="btn btn-xs btn-primary" onclick="quickInviteCandidate(${escapeHtml(c.idUser)})">+ Thêm vào dự án</button>
           </div>
         `).join('')}
       </div>
@@ -1376,7 +1722,7 @@ window.handleSaveDriveDocument = async function () {
     closeModal('addDocumentModal');
     showToast('Đã gắn văn kiện Google Drive vào dự án');
     const perms = getMyProjectPermissions(currentProject);
-    await loadProjectDocuments(idDuAn, perms.canManage);
+    await loadProjectDocuments(idDuAn, perms.canManage, perms.canEditWork);
   } catch (err) {
     showToast(err.message || 'Không thể lưu liên kết văn kiện', 'error');
   }

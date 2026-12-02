@@ -100,6 +100,7 @@ const paramRoutes = [
   // Nhóm 1
   withId('PUT', '/api/me/skills/:id', users.updateSkill),
   withId('DELETE', '/api/me/skills/:id', users.deleteSkill),
+  withId('GET', '/api/users/:id/capability', users.getUserCapability),
   withId('DELETE', '/api/account/ky-nang/:id', competency.deleteMySkill),
   withId('DELETE', '/api/account/chung-chi/:id', competency.deleteMyCertification),
   withId('DELETE', '/api/account/hoc-van/:id', competency.deleteMyEducation),
@@ -133,6 +134,7 @@ const paramRoutes = [
   withId('DELETE', '/api/projects/:id', project.deleteProject),
   withId('PATCH', '/api/projects/:id/close', project.closeProject),
   withId('POST', '/api/projects/:id/members', project.assignMemberRole),
+  withId('GET', '/api/projects/:id/members-performance', project.getMembersPerformance),
   withId('POST', '/api/projects/:id/leave', project.leaveProject),
   withId('POST', '/api/projects/:id/reviews', project.reviewMember),
   { method: 'POST', pattern: /^\/api\/projects\/(\d+)\/members\/(\d+)\/rate$/, handler: project.reviewMember },

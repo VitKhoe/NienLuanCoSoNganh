@@ -440,3 +440,206 @@ export async function requestJoinProject(req, res, params) {
     idMessage: msgResult.insertId
   });
 }
+
+export async function getMembersPerformance(req, res, params) {
+  requireUser(req);
+  const idDuAn = toId(params.id, 'ID dự án không hợp lệ');
+  const project = await assertProjectExists(idDuAn);
+
+  const [
+    [members],
+    [taskStats],
+    [commentStats],
+    [activityStats],
+    [nsSkills],
+    [cmSkills],
+    [projectCounts],
+    [reviews]
+  ] = await Promise.all([
+    db.query(
+      `SELECT tv.idUser, tv.vaiTro, u.userName, u.email,
+              COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenThanhVien,
+              h.avatar
+       FROM thanhvienduan tv
+       JOIN user u ON u.idUser = tv.idUser
+       LEFT JOIN hoso h ON h.idUser = tv.idUser
+       WHERE tv.idDuAn = ?`,
+      [idDuAn]
+    ),
+    db.query(
+      `SELECT pc.idUser,
+              COUNT(*) AS totalTasks,
+              SUM(t.trangThai = 'Done') AS doneTasks,
+              SUM(t.trangThai = 'Doing') AS doingTasks,
+              SUM(t.trangThai <> 'Done' AND t.deadLine IS NOT NULL AND t.deadLine < NOW()) AS overdueTasks,
+              SUM(t.trangThai = 'Done' AND t.uuTien IN ('Gap', 'Cao')) AS urgentHighDone,
+              SUM(CASE
+                    WHEN t.trangThai = 'Done' AND t.uuTien = 'Gap' THEN 3
+                    WHEN t.trangThai = 'Done' AND t.uuTien = 'Cao' THEN 2
+                    WHEN t.trangThai = 'Done' THEN 1
+                    ELSE 0
+                  END) AS contributionScore
+       FROM task t
+       JOIN phancong pc ON pc.idTask = t.idTask
+       JOIN thanhvienduan tv ON tv.idDuAn = t.idDuAn AND tv.idUser = pc.idUser
+       WHERE t.idDuAn = ?
+       GROUP BY pc.idUser`,
+      [idDuAn]
+    ),
+    db.query(
+      `SELECT tc.idUser, COUNT(*) AS commentCount
+       FROM task t
+       JOIN taskcomment tc ON tc.idTask = t.idTask
+       JOIN thanhvienduan tv ON tv.idDuAn = t.idDuAn AND tv.idUser = tc.idUser
+       WHERE t.idDuAn = ?
+       GROUP BY tc.idUser`,
+      [idDuAn]
+    ),
+    db.query(
+      `SELECT l.idUser, MAX(l.thoiGian) AS lastActiveAt
+       FROM log l
+       JOIN thanhvienduan tv ON tv.idDuAn = l.idDuAn AND tv.idUser = l.idUser
+       WHERE l.idDuAn = ?
+       GROUP BY l.idUser`,
+      [idDuAn]
+    ),
+    db.query(
+      `SELECT nskn.idUser, kn.idKyNang, kn.tenKyNang, kn.nhomNganh,
+              nskn.capDo, nskn.soNamKinhNghiem, nskn.daXacThuc
+       FROM thanhvienduan tv
+       JOIN nhan_su_ky_nang nskn ON nskn.idUser = tv.idUser
+       JOIN ky_nang kn ON kn.idKyNang = nskn.idKyNang
+       WHERE tv.idDuAn = ?
+       ORDER BY nskn.capDo DESC, kn.tenKyNang ASC`,
+      [idDuAn]
+    ),
+    db.query(
+      `SELECT h.idUser, cm.idChuyenMon, cm.tenKyNang, cm.trinhDo, cm.soNamKinhNghiem
+       FROM thanhvienduan tv
+       JOIN hoso h ON h.idUser = tv.idUser
+       JOIN chuyenmon cm ON cm.idHoSo = h.idHoSo
+       WHERE tv.idDuAn = ?`,
+      [idDuAn]
+    ),
+    db.query(
+      `SELECT p_all.idUser, COUNT(DISTINCT p_all.idDuAn) AS totalProjects
+       FROM (
+         SELECT tv2.idUser, tv2.idDuAn
+         FROM thanhvienduan tv
+         JOIN thanhvienduan tv2 ON tv2.idUser = tv.idUser
+         WHERE tv.idDuAn = ?
+         UNION
+         SELECT d2.idUserTao AS idUser, d2.idDuAn
+         FROM thanhvienduan tv
+         JOIN duan d2 ON d2.idUserTao = tv.idUser
+         WHERE tv.idDuAn = ?
+       ) p_all
+       GROUP BY p_all.idUser`,
+      [idDuAn, idDuAn]
+    ),
+    db.query(
+      `SELECT dg.idUserDuocDanhGia AS idUser, dg.idDuAn, d.tenDuAn,
+              dg.idNguoiDanhGia,
+              COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenNguoiDanhGia,
+              dg.diem, dg.nhanXet
+       FROM thanhvienduan tv
+       JOIN danhgia_thanhvien dg ON dg.idUserDuocDanhGia = tv.idUser
+       JOIN duan d ON d.idDuAn = dg.idDuAn
+       JOIN user u ON u.idUser = dg.idNguoiDanhGia
+       LEFT JOIN hoso h ON h.idUser = dg.idNguoiDanhGia
+       WHERE tv.idDuAn = ?
+       ORDER BY d.created_at DESC, dg.idDuAn DESC, dg.idNguoiDanhGia DESC`,
+      [idDuAn]
+    )
+  ]);
+
+  const taskMap = new Map(taskStats.map((r) => [Number(r.idUser), r]));
+  const commentMap = new Map(commentStats.map((r) => [Number(r.idUser), Number(r.commentCount || 0)]));
+  const activityMap = new Map(activityStats.map((r) => [Number(r.idUser), r.lastActiveAt || null]));
+  const projCountMap = new Map(projectCounts.map((r) => [Number(r.idUser), Number(r.totalProjects || 0)]));
+
+  const skillsMap = new Map();
+  for (const s of nsSkills) {
+    const uid = Number(s.idUser);
+    if (!skillsMap.has(uid)) skillsMap.set(uid, []);
+    skillsMap.get(uid).push({
+      idKyNang: s.idKyNang,
+      tenKyNang: s.tenKyNang,
+      nhomNganh: s.nhomNganh,
+      capDo: Number(s.capDo),
+      soNamKinhNghiem: Number(s.soNamKinhNghiem || 0),
+      daXacThuc: Boolean(s.daXacThuc)
+    });
+  }
+  for (const cm of cmSkills) {
+    const uid = Number(cm.idUser);
+    if (!skillsMap.has(uid)) skillsMap.set(uid, []);
+    if (!skillsMap.get(uid).some((x) => x.tenKyNang.toLowerCase() === cm.tenKyNang.toLowerCase())) {
+      skillsMap.get(uid).push({
+        idKyNang: cm.idChuyenMon,
+        tenKyNang: cm.tenKyNang,
+        trinhDo: cm.trinhDo,
+        soNamKinhNghiem: Number(cm.soNamKinhNghiem || 0)
+      });
+    }
+  }
+
+  const reviewsMap = new Map();
+  for (const rv of reviews) {
+    const uid = Number(rv.idUser);
+    if (!reviewsMap.has(uid)) reviewsMap.set(uid, []);
+    reviewsMap.get(uid).push({
+      idDuAn: rv.idDuAn,
+      tenDuAn: rv.tenDuAn,
+      idNguoiDanhGia: rv.idNguoiDanhGia,
+      tenNguoiDanhGia: rv.tenNguoiDanhGia,
+      diem: Number(rv.diem),
+      nhanXet: rv.nhanXet
+    });
+  }
+
+  const result = members.map((m) => {
+    const uid = Number(m.idUser);
+    const ts = taskMap.get(uid);
+    const totalTasks = Number(ts?.totalTasks || 0);
+    const doneTasks = Number(ts?.doneTasks || 0);
+    const doingTasks = Number(ts?.doingTasks || 0);
+    const overdueTasks = Number(ts?.overdueTasks || 0);
+    const urgentHighDone = Number(ts?.urgentHighDone || 0);
+    const contributionScore = Number(ts?.contributionScore || 0);
+    const completionRate = totalTasks > 0 ? Number(((doneTasks * 100) / totalTasks).toFixed(1)) : 0;
+
+    const userReviews = reviewsMap.get(uid) || [];
+    const reviewCount = userReviews.length;
+    const avgRating = reviewCount > 0
+      ? Number((userReviews.reduce((sum, r) => sum + r.diem, 0) / reviewCount).toFixed(1))
+      : null;
+
+    return {
+      idUser: uid,
+      userName: m.userName,
+      tenThanhVien: m.tenThanhVien,
+      email: m.email,
+      avatar: m.avatar,
+      vaiTro: m.vaiTro,
+      isOwner: uid === Number(project.idUserTao),
+      totalTasks,
+      doneTasks,
+      doingTasks,
+      overdueTasks,
+      completionRate,
+      urgentHighDone,
+      contributionScore,
+      commentCount: commentMap.get(uid) || 0,
+      lastActiveAt: activityMap.get(uid) || null,
+      skills: skillsMap.get(uid) || [],
+      totalProjects: projCountMap.get(uid) || 1,
+      avgRating,
+      reviewCount,
+      recentReviews: userReviews.slice(0, 5)
+    };
+  });
+
+  result.sort((a, b) => (b.contributionScore - a.contributionScore) || (b.doneTasks - a.doneTasks));
+  return sendJson(res, 200, result);
+}

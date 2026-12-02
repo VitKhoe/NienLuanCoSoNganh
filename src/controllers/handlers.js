@@ -1,5 +1,6 @@
 import db from '../models/db.js';
-import { sendJson } from '../utils/helpers.js';
+import { HttpError, sendJson } from '../utils/helpers.js';
+import { requireUser } from '../utils/session.js';
 
 // ---------- Dự án + tin tuyển dụng ----------
 
@@ -16,6 +17,7 @@ export async function getJobs(req, res) {
 
 // 34. Trích xuất dữ liệu thống kê (dữ liệu thô cho Frontend vẽ biểu đồ)
 export async function getStatistics(req, res) {
+  requireUser(req);
   const [[users], [duAn], [task], [post], [tin]] = await Promise.all([
     db.query('SELECT COUNT(*) c FROM user'),
     db.query('SELECT COUNT(*) c FROM duan'),
@@ -50,7 +52,20 @@ export async function getStatistics(req, res) {
 
 // 33. Nhật ký hoạt động (toàn hệ thống hoặc lọc theo dự án ?idDuAn=)
 export async function getActivityLog(req, res, params, query = new URLSearchParams()) {
+  const idUser = requireUser(req);
   const idDuAn = query.get('idDuAn');
+  if (idDuAn) {
+    const pid = Number(idDuAn);
+    const [[uRows], [pRows], [mRows]] = await Promise.all([
+      db.query('SELECT QuyenCSDL FROM user WHERE idUser = ?', [idUser]),
+      db.query('SELECT idUserTao FROM duan WHERE idDuAn = ?', [pid]),
+      db.query('SELECT 1 FROM thanhvienduan WHERE idDuAn = ? AND idUser = ?', [pid, idUser])
+    ]);
+    if (pRows.length === 0) throw new HttpError(404, 'Không tìm thấy dự án');
+    const isAdmin = uRows[0]?.QuyenCSDL === 'rwxrwxrwx';
+    const isMember = Number(pRows[0].idUserTao) === Number(idUser) || mRows.length > 0;
+    if (!isAdmin && !isMember) throw new HttpError(403, 'Bạn không có quyền xem nhật ký dự án này');
+  }
   let sql = `SELECT l.idLog, l.idUser, l.idDuAn, l.hanhDong, l.thoiGian,
                     COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenNguoiDung
              FROM log l

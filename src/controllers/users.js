@@ -318,3 +318,99 @@ export async function deleteSkill(req, res, params) {
   }
   sendJson(res, 200, { message: 'Đã xóa kỹ năng' });
 }
+
+// GET /api/users/:id/capability
+export async function getUserCapability(req, res, params) {
+  requireUser(req);
+  const targetId = Number(params.id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    throw new HttpError(400, 'ID người dùng không hợp lệ');
+  }
+
+  const [[userRows], [skillRows], [projRows], [ratingStats], [recentReviews]] = await Promise.all([
+    db.query(
+      `SELECT u.idUser, u.userName, u.email,
+              COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS HovaTen,
+              h.avatar
+       FROM user u
+       LEFT JOIN hoso h ON h.idUser = u.idUser
+       WHERE u.idUser = ?`,
+      [targetId]
+    ),
+    db.query(
+      `SELECT k.tenKyNang, k.nhomNganh, nsk.capDo, nsk.soNamKinhNghiem, nsk.daXacThuc
+       FROM nhan_su_ky_nang nsk
+       JOIN ky_nang k ON k.idKyNang = nsk.idKyNang
+       WHERE nsk.idUser = ?
+       UNION ALL
+       SELECT c.tenKyNang, NULL AS nhomNganh,
+              FIELD(c.trinhDo, 'Beginner', 'Intermediate', 'Expert', 'Master') AS capDo,
+              c.soNamKinhNghiem, 0 AS daXacThuc
+       FROM chuyenmon c
+       JOIN hoso h ON h.idHoSo = c.idHoSo
+       WHERE h.idUser = ?
+         AND NOT EXISTS (
+           SELECT 1 FROM nhan_su_ky_nang nsk2
+           JOIN ky_nang k2 ON k2.idKyNang = nsk2.idKyNang
+           WHERE nsk2.idUser = h.idUser AND LOWER(k2.tenKyNang) = LOWER(c.tenKyNang)
+         )
+       ORDER BY tenKyNang`,
+      [targetId, targetId]
+    ),
+    db.query(
+      `SELECT COUNT(*) AS totalProjects,
+              COALESCE(SUM(d.trangThai = 'completed'), 0) AS completedProjects
+       FROM thanhvienduan tv
+       JOIN duan d ON d.idDuAn = tv.idDuAn
+       WHERE tv.idUser = ?`,
+      [targetId]
+    ),
+    db.query(
+      `SELECT COUNT(*) AS reviewCount, ROUND(AVG(diem), 1) AS avgRating
+       FROM danhgia_thanhvien
+       WHERE idUserDuocDanhGia = ?`,
+      [targetId]
+    ),
+    db.query(
+      `SELECT dg.idDuAn, d.tenDuAn,
+              COALESCE(NULLIF(h.HovaTen, ''), u.userName) AS tenNguoiDanhGia,
+              dg.diem, dg.nhanXet
+       FROM danhgia_thanhvien dg
+       JOIN duan d ON d.idDuAn = dg.idDuAn
+       JOIN user u ON u.idUser = dg.idNguoiDanhGia
+       LEFT JOIN hoso h ON h.idUser = u.idUser
+       WHERE dg.idUserDuocDanhGia = ?
+       ORDER BY d.idDuAn DESC, dg.idNguoiDanhGia DESC
+       LIMIT 5`,
+      [targetId]
+    )
+  ]);
+
+  if (userRows.length === 0) {
+    throw new HttpError(404, 'Không tìm thấy người dùng');
+  }
+
+  const u = userRows[0];
+  const skills = skillRows.map((s) => ({
+    tenKyNang: s.tenKyNang,
+    nhomNganh: s.nhomNganh,
+    capDo: Number(s.capDo) || 1,
+    soNamKinhNghiem: Number(s.soNamKinhNghiem) || 0,
+    daXacThuc: Number(s.daXacThuc) || 0
+  }));
+
+  sendJson(res, 200, {
+    idUser: u.idUser,
+    userName: u.userName,
+    HovaTen: u.HovaTen,
+    hoTen: u.HovaTen,
+    avatar: u.avatar,
+    email: u.email,
+    skills,
+    totalProjects: Number(projRows[0].totalProjects) || 0,
+    completedProjects: Number(projRows[0].completedProjects) || 0,
+    avgRating: Number(ratingStats[0].avgRating) || 0,
+    reviewCount: Number(ratingStats[0].reviewCount) || 0,
+    recentReviews
+  });
+}

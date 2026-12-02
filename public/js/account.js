@@ -12,6 +12,7 @@ import {
 } from './api.js';
 import { escapeHtml, showMessage } from './ui.js';
 import { initNavbar } from './navbar.js';
+import './main.js';
 
 const getEl = (id) => document.getElementById(id);
 
@@ -220,20 +221,123 @@ function initSkillForm() {
 }
 
 // =========================================================================
+// 3. CHẾ ĐỘ XEM HỒ SƠ CÔNG KHAI KHI URL CÓ ?id=... KHÁC USER ĐĂNG NHẬP
+// =========================================================================
+function hideAllEditControls() {
+  document.querySelectorAll('#formProfile, #formSkill, #formCert, #formHocVan, #formKinhNghiem, .form-actions, .skill-actions').forEach((el) => {
+    el.hidden = true;
+    el.style.display = 'none';
+  });
+  ['certList', 'hocVanList', 'kinhNghiemList'].forEach((listId) => {
+    const card = getEl(listId)?.closest('.card');
+    if (card) card.hidden = true;
+  });
+}
+
+async function loadPublicCapabilityProfile(targetUserId) {
+  hideAllEditControls();
+
+  const firstTitle = document.querySelector('.account-layout .card .card-title');
+  if (firstTitle) firstTitle.textContent = 'Hồ sơ năng lực công khai';
+
+  const res = await fetch(`/api/users/${encodeURIComponent(targetUserId)}/capability`, {
+    credentials: 'include'
+  });
+  const raw = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    showMessage(getEl('profileMessage'), raw?.message || 'Không tìm thấy hồ sơ người dùng.', 'error');
+    return;
+  }
+
+  const data = raw?.data || raw || {};
+  const displayName = data.hoTen || data.HovaTen || data.userName || `User #${targetUserId}`;
+  const avgNum = Number(data.avgRating || 0);
+  const avgText = Number.isFinite(avgNum) ? (Number.isInteger(avgNum) ? String(avgNum) : avgNum.toFixed(1)) : '0';
+  const reviewCount = Number(data.reviewCount || 0);
+  const completedProjects = Number(data.completedProjects || 0);
+  const totalProjects = Number(data.totalProjects || 0);
+  const publicSkills = Array.isArray(data.skills) ? data.skills : [];
+  const recentReviews = Array.isArray(data.recentReviews) ? data.recentReviews : [];
+
+  getEl('profileUserName').textContent = displayName;
+  getEl('profileEmail').innerHTML = `
+    ${data.userName ? `<span>@${escapeHtml(data.userName)}</span> · ` : ''}
+    ${data.email ? `<span>${escapeHtml(data.email)}</span>` : ''}
+    <div class="mt-2 d-flex flex-wrap gap-2">
+      <span class="badge bg-warning text-dark">${escapeHtml(avgText)} ★ (${escapeHtml(reviewCount)} đánh giá)</span>
+      <span class="badge bg-light text-dark border">${escapeHtml(completedProjects)}/${escapeHtml(totalProjects)} dự án hoàn thành</span>
+    </div>
+  `;
+  renderAvatar(data.avatar, displayName);
+
+  const skillUl = getEl('skillList');
+  if (skillUl) {
+    skillUl.innerHTML = publicSkills.length > 0
+      ? publicSkills.map((s) => `
+          <li class="skill-item" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid #e0e0e0;border-radius:6px;margin-bottom:8px;background:#fff;">
+            <div>
+              <strong>${escapeHtml(s.tenKyNang)}</strong>
+              ${s.nhomNganh ? `<small class="text-muted"> [${escapeHtml(s.nhomNganh)}]</small>` : ''}
+              <div style="font-size:13px;color:#555;margin-top:3px;">
+                Cấp độ: <b>Cấp ${escapeHtml(s.capDo ?? 1)}</b>
+                • Kinh nghiệm: <b>${escapeHtml(s.soNamKinhNghiem ?? 0)} năm</b>
+                ${s.daXacThuc ? '<span style="color:#2b8a3e;font-weight:600;margin-left:6px;">✓ Đã xác thực</span>' : ''}
+              </div>
+            </div>
+          </li>
+        `).join('')
+      : '<li class="text-muted">Chưa kê khai kỹ năng chuyên môn nào.</li>';
+  }
+
+  const layout = document.querySelector('.account-layout');
+  if (layout && !document.getElementById('publicReviewsCard')) {
+    const reviewSection = document.createElement('section');
+    reviewSection.className = 'card';
+    reviewSection.id = 'publicReviewsCard';
+    reviewSection.innerHTML = `
+      <div class="card-body">
+        <h2 class="card-title">Đánh giá gần đây (${escapeHtml(recentReviews.length)})</h2>
+        ${recentReviews.length > 0 ? `
+          <ul class="skill-list" style="list-style:none;padding:0;margin:0;">
+            ${recentReviews.map((rv) => `
+              <li style="padding:10px 12px;border:1px solid #e0e0e0;border-radius:6px;margin-bottom:8px;background:#fff;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <strong>${escapeHtml(rv.tenDuAn || `Dự án #${rv.idDuAn || ''}`)}</strong>
+                  <span class="badge bg-warning text-dark">${escapeHtml(rv.diem ?? 0)} ★</span>
+                </div>
+                <div class="text-muted small">Đánh giá bởi: ${escapeHtml(rv.tenNguoiDanhGia || 'Ẩn danh')}</div>
+                ${rv.nhanXet ? `<div class="mt-1 small">${escapeHtml(rv.nhanXet)}</div>` : ''}
+              </li>
+            `).join('')}
+          </ul>
+        ` : '<p class="text-muted mb-0">Chưa có đánh giá dự án nào.</p>'}
+      </div>
+    `;
+    layout.appendChild(reviewSection);
+  }
+}
+
+// =========================================================================
 // KHỞI ĐỘNG
 // =========================================================================
 async function init() {
   const profile = await ensureLoggedIn(); // chưa đăng nhập thì tự chuyển trang
   if (!profile) return;
 
+  const viewedId = Number(new URLSearchParams(window.location.search).get('id') || 0);
+  if (viewedId > 0 && viewedId !== Number(profile.idUser)) {
+    await loadPublicCapabilityProfile(viewedId);
+    return;
+  }
+
+  initProfileForm();
+  initSkillForm();
+  initAvatarUpload();
   fillProfile(profile);
   await loadSkills();
 }
 
 initNavbar();
-initProfileForm();
-initSkillForm();
-initAvatarUpload();
 init().catch((error) => {
   console.error('Lỗi khi tải trang tài khoản:', error);
   showMessage(getEl('profileMessage'), 'Không thể tải thông tin tài khoản.', 'error');

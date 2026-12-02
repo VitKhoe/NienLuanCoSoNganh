@@ -7,8 +7,11 @@ import { readObject, toId } from '../utils/validate.js';
 import { logActivity } from '../utils/notify.js';
 
 async function getMemberRole(idDuAn, idUser) {
-  const [proj] = await db.query('SELECT idUserTao FROM duan WHERE idDuAn = ?', [idDuAn]);
+  const [proj] = await db.query('SELECT idUserTao, trangThai FROM duan WHERE idDuAn = ?', [idDuAn]);
   if (proj.length === 0) throw new HttpError(404, 'Không tìm thấy dự án');
+  if (proj[0].trangThai === 'completed') {
+    throw new HttpError(403, 'Dự án đã hoàn thành, không thể chỉnh sửa');
+  }
   if (Number(proj[0].idUserTao) === Number(idUser)) return 'quan_ly';
 
   const [mem] = await db.query(
