@@ -8,62 +8,95 @@
     <link rel="stylesheet" href="/css/bootstrap.min.css">
     <link rel="stylesheet" href="/css/theme.css">
   </head>
-  <body>
+  <body class="bg-light">
 
     <!-- ===== Thanh điều hướng ===== -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm sticky-top">
+     <nav
+      class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm sticky-top">
       <div class="container container-xxl">
-        <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-decoration-none" href="/">
-          
+        <a
+          class="navbar-brand fw-bold d-flex align-items-center gap-2 text-decoration-none"
+          href="/">
+
           Switch
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+          data-bs-target="#mainNavbar" aria-controls="mainNavbar"
+          aria-expanded="false" aria-label="Mở menu">
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainNavbar">
           <ul class="navbar-nav 
           ms-auto mb-2 mb-lg-0 align-items-center">
-            <li class="nav-item"><a class="nav-link fw-semibold" href="/">Trang chủ</a></li>
-            <li class="nav-item"><a class="nav-link fw-semibold" href="/friends.html">Bạn bè</a></li>
-            <li class="nav-item"><a class="nav-link fw-semibold" href="/chat.html">Tin nhắn</a></li>
-            <li class="nav-item"><a class="nav-link fw-semibold" href="/duan.html">WorkSpaces</a></li>
-            <li class="nav-item"><a class="nav-link fw-semibold" href="/pj_detail.html">My Projects</a></li>
-            <li class="nav-item"><a class="nav-link fw-semibold text-danger" href="#" id="btnLogout">Đăng xuất</a></li>
-            <li class="nav-item"><a class="nav-link fw-semibold" href="#" id="btnAccount">Tài khoản</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="/">Trang
+                chủ</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/friends.html">Bạn bè</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/chat.html">Tin nhắn</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/duan.html">WorkSpaces</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold"
+                href="/pj_detail.html">My Projects</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold text-danger"
+                href="#" id="btnLogout">Đăng xuất</a></li>
+            <li class="nav-item"><a class="nav-link fw-semibold" href="#"
+                id="btnAccount">Tài khoản</a></li>
           </ul>
         </div>
       </div>
     </nav>
 
     <!-- ===== Nội dung chính Quản lý Dự án ===== -->
-    <main class="container project-container">
+    <main class="container-xxl py-4 px-3 px-lg-4">
 
       <!-- Thanh tiêu đề & Nút tạo dự án -->
-      <header class="project-header">
-        <h2>Danh sách Dự án công khai</h2>
-        <button class="btn btn-primary project-btn" id="btnOpenCreateModal" data-modal-open="createProjectModal">+ Tạo dự án mới</button>
+      <header class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <div>
+          <h1 class="h3 fw-bold text-dark mb-1">Danh sách Dự án công khai</h1>
+            </div>
+        <button type="button" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm me-0 flex-shrink-0" id="btnOpenCreateModal" data-modal-open="createProjectModal">
+          + Tạo dự án mới
+        </button>
       </header>
 
-      <div class="project-layout">
+      <div class="row g-4 align-items-start">
         <!-- 1. Danh sách dự án (Cột trái) -->
-        <aside class="project-sidebar"> 
-          <div class="search-box">
-            <input
-              type="text"
-              id="searchProjectInput"
-              class="form-control"
-              placeholder="🔍 Tìm kiếm dự án..."
-              autocomplete="off">
+        <aside class="col-12 col-lg-4">
+          <div class="card border shadow-sm rounded-4 mb-0 overflow-hidden bg-white">
+            <div class="card-header bg-white border-bottom p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-secondary small text-uppercase">Danh sách dự án</span>
+                <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary fw-semibold" id="projectCountBadge">0</span>
+              </div>
+              <input
+                type="text"
+                id="searchProjectInput"
+                class="form-control bg-light"
+                placeholder="🔍 Tìm kiếm dự án..."
+                autocomplete="off">
+            </div>
+            <div class="card-body p-0">
+              <ul class="list-unstyled mb-0 p-3 d-flex flex-column gap-2 overflow-auto" id="projectList" style="max-height: 70vh;">
+                <li class="text-center text-secondary small py-5">
+                  <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
+                  Đang tải danh sách dự án...
+                </li>
+              </ul>
+            </div>
           </div>
-          <ul class="project-list" id="projectList">
-            <li class="loading-text">Đang tải danh sách dự án...</li>
-          </ul>
         </aside>
 
         <!-- 2. Chi tiết dự án (Cột phải) -->
-        <section class="project-detail-panel" id="projectDetailPanel">
-          <div class="empty-state">
-            <p>Vui lòng chọn một dự án từ danh sách bên trái để xem chi tiết.</p>
+        <section class="col-12 col-lg-8" id="projectDetailPanel">
+          <div class="card border shadow-sm rounded-4 mb-0 bg-white">
+            <div class="card-body p-5 text-center my-4">
+              
+              <h5 class="fw-bold text-dark mb-2">Chưa chọn dự án</h5>
+              <p class="text-secondary mb-0 col-md-8 mx-auto">
+                Vui lòng chọn một dự án từ danh sách bên trái để xem thông tin chi tiết, thời gian thực hiện và danh sách thành viên.
+              </p>
+            </div>
           </div>
         </section>
       </div>
@@ -72,121 +105,98 @@
     <!-- ========================================================================= -->
     <!-- MODAL 1: TẠO / SỬA DỰ ÁN (Đã chuẩn hóa ID) -->
     <!-- ========================================================================= -->
-    <div class="modal fade " id="createProjectModal" hidden>
-      <div class="modal-dialog modal-lg modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="modalProjectTitle">Tạo dự án mới</h5>
-          <button type="button" class="modal-close" aria-label="Đóng" data-modal-close="createProjectModal">&times;</button>
+    <div class="modal" id="createProjectModal" tabindex="-1" aria-labelledby="modalProjectTitle" aria-hidden="true" hidden>
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+          <div class="modal-header bg-white border-bottom px-4 py-3">
+            <h5 class="modal-title fw-bold text-dark" id="modalProjectTitle">Tạo dự án mới</h5>
+            <button type="button" class="btn-close" aria-label="Đóng" data-modal-close="createProjectModal"></button>
+          </div>
+
+          <form id="formCreateProject">
+            <input type="hidden" id="editProjectId" value="">
+
+            <div class="modal-body p-4">
+              <h6 class="fw-bold text-uppercase text-secondary small mb-3">1. Thông tin dự án</h6>
+
+              <div class="mb-3">
+                <label for="tenDuAn" class="form-label fw-semibold">Tên dự án <span class="text-danger">*</span></label>
+                <input type="text" id="tenDuAn" class="form-control" placeholder="VD: Phân loại ảnh X-quang COVID-19" required>
+              </div>
+
+              <div class="mb-3">
+                <label for="moTa" class="form-label fw-semibold">Mô tả dự án</label>
+                <textarea id="moTa" class="form-control" rows="3" placeholder="Mô tả mục tiêu dự án..."></textarea>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-12 col-md-4">
+                  <label for="ngayBD" class="form-label fw-semibold">Ngày bắt đầu</label>
+                  <input type="date" id="ngayBD" class="form-control">
+                </div>
+                <div class="col-12 col-md-4">
+                  <label for="ngayKT" class="form-label fw-semibold">Ngày kết thúc</label>
+                  <input type="date" id="ngayKT" class="form-control">
+                </div>
+                <div class="col-12 col-md-4">
+                  <label for="trangThai" class="form-label fw-semibold">Trạng thái <span class="text-danger">*</span></label>
+                  <select id="trangThai" class="form-control">
+                    <option value="not_started" selected>Chưa bắt đầu</option>
+                    <option value="in_progress">Đang thực hiện</option>
+                    <option value="completed">Hoàn thành</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="modal-footer bg-light border-top px-4 py-3">
+              <button type="button" class="btn btn-outline-secondary px-4 me-0" data-modal-close="createProjectModal">Hủy</button>
+              <button type="submit" class="btn btn-primary px-4 fw-semibold me-0">Lưu dự án</button>
+            </div>
+          </form>
         </div>
-
-        <form id="formCreateProject">
-          <input type="hidden" id="editProjectId" value="">
-
-          <div class="modal-body">
-            <h6 class="section-title section-title-project">1. Thông tin dự án</h6>
-
-            <div class="form-group">
-              <label for="tenDuAn">Tên dự án <span class="required">*</span></label>
-              <input type="text" id="tenDuAn" class="form-control" placeholder="VD: Phân loại ảnh X-quang COVID-19" required>
-            </div>
-
-            <div class="form-group">
-              <label for="moTa">Mô tả dự án</label>
-              <textarea id="moTa" class="form-control" rows="3" placeholder="Mô tả mục tiêu dự án..."></textarea>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="ngayBD">Ngày bắt đầu</label>
-                <input type="date" id="ngayBD" class="form-control">
-              </div>
-              <div class="form-group">
-                <label for="ngayKT">Ngày kết thúc</label>
-                <input type="date" id="ngayKT" class="form-control">
-              </div>
-              <div class="form-group">
-                <label for="trangThai">Trạng thái <span class="required">*</span></label>
-                <select id="trangThai" class="form-control">
-                  <option value="not_started" selected>Chưa bắt đầu</option>
-                  <option value="in_progress">Đang thực hiện</option>
-                  <option value="completed">Hoàn thành</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-modal-close="createProjectModal">Hủy</button>
-            <button type="submit" class="btn btn-success" >Lưu dự án</button>
-          </div>
-        </form>
       </div>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- MODAL 2: THÊM / CẬP NHẬT THÀNH VIÊN -->
-    <!-- ========================================================================= -->
-    <!-- <div class="modal" id="memberModal" hidden>
-      <div class="modal-content">
-        <span class="close-modal" id="closeMemberModal" data-modal-close="memberModal">&times;</span>
-        <h3>Phân quyền thành viên</h3>
-
-        <form id="memberForm">
-          <div class="form-group">
-            <label for="memberUserId">ID Thành viên (*):</label>
-            <input type="number" id="memberUserId" class="form-control" required placeholder="Nhập ID người dùng">
-          </div>
-
-          <div class="form-group">
-            <label for="memberRole">Vai trò (*):</label>
-            <select id="memberRole" class="form-control" required>
-              <option value="nhan_vien">Nhân viên</option>
-              <option value="quan_ly">Quản lý</option>
-              <option value="khach">Khách</option>
-            </select>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" data-modal-close="memberModal">Hủy</button>
-            <button type="submit" class="btn btn-primary">Xác nhận</button>
-          </div>
-        </form>
-      </div>
-    </div> -->
-
-    <!-- ========================================================================= -->
     <!-- MODAL 3: ĐÁNH GIÁ THÀNH VIÊN -->
     <!-- ========================================================================= -->
-    <div class="modal" id="reviewModal" hidden>
-      <div class="modal-content">
-        <span class="close-modal" id="closeReviewModal" data-modal-close="reviewModal">&times;</span>
-        <h3>Đánh giá thành viên</h3>
-
-        <form id="reviewForm">
-          <input type="hidden" id="reviewTargetUserId" value="">
-          <p>Đánh giá cho thành viên: <strong id="reviewTargetUserName">---</strong></p>
-
-          <div class="form-group">
-            <label for="reviewScore">Điểm đánh giá (1 - 5 sao):</label>
-            <select id="reviewScore" class="form-control" required>
-              <option value="5">5 - Rất tốt</option>
-              <option value="4">4 - Tốt</option>
-              <option value="3">3 - Khá</option>
-              <option value="2">2 - Trung bình</option>
-              <option value="1">1 - Cần cải thiện</option>
-            </select>
+    <div class="modal" id="reviewModal" tabindex="-1" aria-hidden="true" hidden>
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+          <div class="modal-header bg-white border-bottom px-4 py-3">
+            <h5 class="modal-title fw-bold text-dark">Đánh giá thành viên</h5>
+            <button type="button" class="btn-close" id="closeReviewModal" aria-label="Đóng" data-modal-close="reviewModal"></button>
           </div>
 
-          <div class="form-group">
-            <label for="reviewComment">Nhận xét / Đánh giá:</label>
-            <textarea id="reviewComment" class="form-control" rows="3" placeholder="Nhập ý kiến đánh giá..."></textarea>
-          </div>
+          <form id="reviewForm">
+            <div class="modal-body p-4">
+              <input type="hidden" id="reviewTargetUserId" value="">
+              <p class="mb-3 text-secondary">Đánh giá cho thành viên: <strong class="text-dark" id="reviewTargetUserName">---</strong></p>
 
-          <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" data-modal-close="reviewModal">Hủy</button>
-            <button type="submit" class="btn btn-primary">Gửi đánh giá</button>
-          </div>
-        </form>
+              <div class="mb-3">
+                <label for="reviewScore" class="form-label fw-semibold">Điểm đánh giá (1 - 5 sao)</label>
+                <select id="reviewScore" class="form-control" required>
+                  <option value="5">5 - Rất tốt</option>
+                  <option value="4">4 - Tốt</option>
+                  <option value="3">3 - Khá</option>
+                  <option value="2">2 - Trung bình</option>
+                  <option value="1">1 - Cần cải thiện</option>
+                </select>
+              </div>
+
+              <div class="mb-0">
+                <label for="reviewComment" class="form-label fw-semibold">Nhận xét / Đánh giá</label>
+                <textarea id="reviewComment" class="form-control" rows="3" placeholder="Nhập ý kiến đánh giá..."></textarea>
+              </div>
+            </div>
+
+            <div class="modal-footer bg-light border-top px-4 py-3">
+              <button type="button" class="btn btn-outline-secondary px-4 me-0" data-modal-close="reviewModal">Hủy</button>
+              <button type="submit" class="btn btn-primary px-4 fw-semibold me-0">Gửi đánh giá</button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
 

@@ -16,7 +16,7 @@ import * as admin from '../controllers/admin.js';
 
 // File tĩnh: đường dẫn URL -> [file, content-type]
 const staticFiles = {
-  '/': ['views/index.html', 'text/html; charset=utf-8'],
+  '/' : ['views/index.html', 'text/html; charset=utf-8'],
   '/index.html': ['views/index.html', 'text/html; charset=utf-8'],
   '/main_page.html': ['views/index.html', 'text/html; charset=utf-8'],
   '/login_signup.html': ['views/login_signup.html', 'text/html; charset=utf-8'],
@@ -82,6 +82,7 @@ const routes = {
   'POST /api/projects': project.createProject,
   'GET /api/projects': project.getProjects,
   'GET /api/tin-tuyen-dung': handlers.getJobs,
+  'GET /api/me/ung-tuyen': re.listMyApplications,
   'GET /api/statistics': handlers.getStatistics,
   'GET /api/activity-log': handlers.getActivityLog,
   'GET /api/notifications': notifications.listNotifications,
@@ -152,9 +153,12 @@ const paramRoutes = [
   withId('POST', '/api/tasks/:id/reminder', task.createTaskReminder),
   { method: 'GET', pattern: /^\/uploads\/tasks\/([^/]+)$/, handler: task.serveTaskFile },
   withId('POST', '/api/projects/:id/recruitments', re.createProjectRecruitments),
+  withId('PUT', '/api/tin-tuyen-dung/:id', re.updateRecruitment),
+  withId('DELETE', '/api/tin-tuyen-dung/:id', re.deleteRecruitment),
   withId('POST', '/api/tin-tuyen-dung/:id/apply', re.applyRecruitment),
   withId('GET', '/api/tin-tuyen-dung/:id/ung-tuyen', re.listApplications),
   withId('PUT', '/api/ung-tuyen/:id', re.reviewApplication),
+  withId('DELETE', '/api/ung-tuyen/:id', re.withdrawApplication),
   withId('POST', '/api/tin-tuyen-dung/:id/luu', re.saveRecruitment),
   withId('DELETE', '/api/tin-tuyen-dung/:id/luu', re.unsaveRecruitment),
   withId('GET', '/api/tin-tuyen-dung/:id/goi-y', re.suggestCandidates),

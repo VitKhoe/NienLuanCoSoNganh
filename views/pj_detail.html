@@ -305,7 +305,7 @@
     </div>
     <!-- Modal Đăng Tin Tuyển Dụng -->
     <div id="recruitmentModal" class="modal" hidden>
-      <div class="modal-content">
+      <div class="modal-dialog modal-content">
         <div class="modal-header">
           <h3>Đăng tin tuyển dụng mới</h3>
         </div>
@@ -489,6 +489,25 @@
 
         </div>
       </div>
+    <!-- Modal Gợi ý ứng viên phù hợp -->
+    <div class="modal fade" id="suggestCandidatesModal" tabindex="-1" aria-labelledby="suggestCandidatesModalLabel" aria-hidden="true" hidden>
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title mb-0" id="suggestCandidatesModalLabel">Gợi ý ứng viên phù hợp</h5>
+              <small class="text-muted" id="suggestCandidatesModalSubtitle"></small>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng" onclick="closeSuggestCandidatesModal()"></button>
+          </div>
+          <div class="modal-body" id="suggestCandidatesModalBody"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" onclick="closeSuggestCandidatesModal()">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast thông báo mượt -->
     <div id="pmToastContainer" class="pm-toast-container" aria-live="polite"></div>
 

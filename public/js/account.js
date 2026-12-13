@@ -4,10 +4,8 @@ import {
   ensureLoggedIn,
   updateProfile,
   uploadAvatar,
-  fetchSkills,
-  addSkill,
-  updateSkill,
-  deleteSkill,
+  getMyApplications,
+  withdrawApplication,
   errorMessage
 } from './api.js';
 import { escapeHtml, showMessage } from './ui.js';
@@ -15,13 +13,6 @@ import { initNavbar } from './navbar.js';
 import './main.js';
 
 const getEl = (id) => document.getElementById(id);
-
-const LEVEL_LABELS = {
-  Beginner: 'Cơ bản',
-  Intermediate: 'Trung cấp',
-  Expert: 'Thành thạo',
-  Master: 'Chuyên gia'
-};
 
 // =========================================================================
 // 1. HỒ SƠ CÁ NHÂN
@@ -106,122 +97,136 @@ function initAvatarUpload() {
 }
 
 // =========================================================================
-// 2. KỸ NĂNG CHUYÊN MÔN
+// 2. ĐƠN ỨNG TUYỂN CỦA TÔI (Phần Kỹ năng chuyên môn do account2.js đảm nhiệm)
 // =========================================================================
-let skills = [];       // danh sách đang hiển thị
-let editingId = null;  // id kỹ năng đang sửa (null = đang thêm mới)
-
-function renderSkill(skill) {
-  return `
-    <li class="skill-item" data-id="${skill.idChuyenMon}">
-      <div class="skill-info">
-        <strong>${escapeHtml(skill.tenKyNang)}</strong>
-        <span class="badge">${escapeHtml(LEVEL_LABELS[skill.trinhDo] || skill.trinhDo)}</span>
-        <small class="text-muted">${skill.soNamKinhNghiem} năm kinh nghiệm</small>
-      </div>
-      <div class="skill-actions">
-        <button type="button" class="btn btn-outline-success btn-sm" data-action="edit">Sửa</button>
-        <button type="button" class="btn btn-outline-danger btn-sm" data-action="delete">Xóa</button>
-      </div>
-    </li>`;
-}
-
-function renderSkills() {
-  getEl('skillList').innerHTML = skills.length
-    ? skills.map(renderSkill).join('')
-    : '<li class="empty-text">Chưa có kỹ năng nào.</li>';
-}
-
-async function loadSkills() {
-  try {
-    skills = await fetchSkills();
-    renderSkills();
-  } catch (error) {
-    console.error('Lỗi khi tải kỹ năng:', error);
-    showMessage(getEl('skillMessage'), 'Không thể tải danh sách kỹ năng.', 'error');
-  }
-}
-
-// Đưa form về trạng thái "thêm mới"
-function resetSkillForm() {
-  editingId = null;
-  getEl('formSkill').reset();
-  getEl('btnSaveSkill').textContent = 'Thêm kỹ năng';
-  getEl('btnCancelSkill').hidden = true;
-}
-
-// Đưa form sang trạng thái "sửa" một kỹ năng
-function startEditSkill(skill) {
-  editingId = skill.idChuyenMon;
-  getEl('tenKyNang').value = skill.tenKyNang;
-  getEl('trinhDo').value = skill.trinhDo;
-  getEl('soNamKinhNghiem').value = skill.soNamKinhNghiem;
-  getEl('btnSaveSkill').textContent = 'Cập nhật kỹ năng';
-  getEl('btnCancelSkill').hidden = false;
-  getEl('tenKyNang').focus();
-}
-
-async function handleDeleteSkill(skill) {
-  if (!confirm(`Xóa kỹ năng "${skill.tenKyNang}"?`)) return;
-
-  try {
-    await deleteSkill(skill.idChuyenMon);
-    if (editingId === skill.idChuyenMon) resetSkillForm();
-    showMessage(getEl('skillMessage'), 'Đã xóa kỹ năng.', 'success');
-    await loadSkills();
-  } catch (error) {
-    showMessage(getEl('skillMessage'), errorMessage(error), 'error');
-  }
-}
-
-function initSkillForm() {
-  const form = getEl('formSkill');
-  const message = getEl('skillMessage');
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    const data = {
-      tenKyNang: getEl('tenKyNang').value,
-      trinhDo: getEl('trinhDo').value,
-      soNamKinhNghiem: getEl('soNamKinhNghiem').value
-    };
-
+function parseAccountApiError(error) {
+  if (error?.message) {
     try {
-      if (editingId === null) {
-        await addSkill(data);
-      } else {
-        await updateSkill(editingId, data);
-      }
-      showMessage(message, editingId === null ? 'Đã thêm kỹ năng.' : 'Đã cập nhật kỹ năng.', 'success');
-      resetSkillForm();
-      await loadSkills();
+      const parsed = JSON.parse(error.message);
+      if (parsed?.message) return parsed.message;
+    } catch {
+      // message không phải JSON, giữ nguyên xử lý bên dưới
+    }
+  }
+  return errorMessage(error);
+}
+
+function showMyApplicationsAlert(text, isError = false) {
+  const alertEl = getEl('myApplicationsAlert');
+  if (!alertEl) return;
+  if (!text) {
+    alertEl.classList.add('d-none');
+    alertEl.textContent = '';
+    return;
+  }
+  alertEl.textContent = text;
+  alertEl.classList.remove('d-none', 'alert-success', 'alert-danger');
+  alertEl.classList.add(isError ? 'alert-danger' : 'alert-success');
+  clearTimeout(alertEl._hideTimer);
+  alertEl._hideTimer = setTimeout(() => {
+    alertEl.classList.add('d-none');
+  }, 3500);
+}
+
+function getApplicationBadgeMeta(trangThai) {
+  if (trangThai === 'Accepted') {
+    return { cls: 'bg-success', label: 'Đã duyệt' };
+  }
+  if (trangThai === 'Rejected') {
+    return { cls: 'bg-danger', label: 'Từ chối' };
+  }
+  return { cls: 'bg-warning text-dark', label: 'Chờ duyệt' };
+}
+
+function renderMyApplications(apps) {
+  const container = getEl('myApplicationsContainer');
+  const countBadge = getEl('myApplicationsCount');
+  if (countBadge) {
+    countBadge.textContent = String(Array.isArray(apps) ? apps.length : 0);
+  }
+  if (!container) return;
+
+  if (!Array.isArray(apps) || apps.length === 0) {
+    container.innerHTML = `<p class="text-muted fst-italic mb-0">${escapeHtml('Bạn chưa nộp đơn ứng tuyển nào.')}</p>`;
+    return;
+  }
+
+  const rowsHtml = apps.map((app) => {
+    const badge = getApplicationBadgeMeta(app.trangThai);
+    const projectHtml = app.idDuAn
+      ? `<a href="/pj_detail.html?id=${escapeHtml(app.idDuAn)}" class="link-primary text-decoration-none fw-semibold">${escapeHtml(app.tenDuAn || `Dự án #${app.idDuAn}`)}</a>`
+      : `<span class="text-muted">${escapeHtml(app.tenDuAn || '—')}</span>`;
+    const actionHtml = app.trangThai === 'Pending'
+      ? `<button type="button" class="btn btn-sm btn-outline-danger" data-withdraw-id="${escapeHtml(app.idUngTuyen)}">Rút đơn</button>`
+      : `<span class="text-muted small">${escapeHtml('—')}</span>`;
+
+    return `
+      <tr>
+        <td class="fw-semibold">${escapeHtml(app.tieuDe || '—')}</td>
+        <td>${projectHtml}</td>
+        <td class="text-muted small text-break">${escapeHtml(app.loiNhan || '—')}</td>
+        <td><span class="badge ${escapeHtml(badge.cls)}">${escapeHtml(badge.label)}</span></td>
+        <td class="text-end text-nowrap">${actionHtml}</td>
+      </tr>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Tên tin tuyển dụng</th>
+            <th scope="col">Tên dự án</th>
+            <th scope="col">Lời nhắn</th>
+            <th scope="col">Trạng thái</th>
+            <th scope="col" class="text-end">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function loadMyApplications() {
+  const container = getEl('myApplicationsContainer');
+  if (!container) return;
+  try {
+    const apps = await getMyApplications();
+    renderMyApplications(Array.isArray(apps) ? apps : (apps?.data || []));
+  } catch (error) {
+    console.error('Lỗi khi tải đơn ứng tuyển của tôi:', error);
+    container.innerHTML = `<p class="text-danger small mb-0">${escapeHtml(parseAccountApiError(error))}</p>`;
+  }
+}
+
+function initMyApplicationsEvents() {
+  const container = getEl('myApplicationsContainer');
+  if (!container) return;
+
+  container.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-withdraw-id]');
+    if (!btn) return;
+
+    const idUngTuyen = Number(btn.dataset.withdrawId);
+    if (!idUngTuyen) return;
+    if (!confirm('Bạn có chắc chắn muốn rút đơn ứng tuyển này?')) return;
+
+    btn.disabled = true;
+    try {
+      const res = await withdrawApplication(idUngTuyen);
+      showMyApplicationsAlert(res?.message || 'Đã rút đơn ứng tuyển.');
+      await loadMyApplications();
     } catch (error) {
-      showMessage(message, errorMessage(error), 'error');
+      btn.disabled = false;
+      showMyApplicationsAlert(parseAccountApiError(error), true);
     }
   });
-
-  getEl('btnCancelSkill').addEventListener('click', () => {
-    resetSkillForm();
-    showMessage(message, '');
-  });
-
-  // Nút "Sửa" / "Xóa" trên từng dòng kỹ năng
-  getEl('skillList').addEventListener('click', async (e) => {
-    const button = e.target.closest('[data-action]');
-    if (!button) return;
-
-    const id = Number(button.closest('.skill-item').dataset.id);
-    const skill = skills.find((item) => item.idChuyenMon === id);
-    if (!skill) return;
-
-    if (button.dataset.action === 'edit') startEditSkill(skill);
-    if (button.dataset.action === 'delete') await handleDeleteSkill(skill);
-  });
 }
 
 // =========================================================================
-// 3. CHẾ ĐỘ XEM HỒ SƠ CÔNG KHAI KHI URL CÓ ?id=... KHÁC USER ĐĂNG NHẬP
+// 4. CHẾ ĐỘ XEM HỒ SƠ CÔNG KHAI KHI URL CÓ ?id=... KHÁC USER ĐĂNG NHẬP
 // =========================================================================
 function hideAllEditControls() {
   document.querySelectorAll('#formProfile, #formSkill, #formCert, #formHocVan, #formKinhNghiem, .form-actions, .skill-actions').forEach((el) => {
@@ -232,6 +237,11 @@ function hideAllEditControls() {
     const card = getEl(listId)?.closest('.card');
     if (card) card.hidden = true;
   });
+  const myAppsCard = getEl('myApplicationsSection');
+  if (myAppsCard) {
+    myAppsCard.hidden = true;
+    myAppsCard.classList.add('d-none');
+  }
 }
 
 async function loadPublicCapabilityProfile(targetUserId) {
@@ -331,10 +341,10 @@ async function init() {
   }
 
   initProfileForm();
-  initSkillForm();
   initAvatarUpload();
+  initMyApplicationsEvents();
   fillProfile(profile);
-  await loadSkills();
+  await loadMyApplications();
 }
 
 initNavbar();

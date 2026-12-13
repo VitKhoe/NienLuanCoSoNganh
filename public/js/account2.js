@@ -20,7 +20,7 @@ const CAP_DO_LABELS = {
 };
 
 const TRANG_THAI_DUYET_LABELS = {
-  cho_duyet: 'Chờ duyệt',
+  cho_duyet: ' ',
   hop_le: 'Hợp lệ',
   tu_choi: 'Từ chối'
 };
@@ -63,9 +63,9 @@ export async function loadCompetencySection() {
       getMyCompetency()
     ]);
 
-    // Đổ gợi ý từ bảng ky_nang vào <datalist id="skillSuggestions">
+    // Đổ gợi ý từ bảng ky_nang vào <datalist id="kyNangSuggestions">
     const catalog = Array.isArray(catalogRes) ? catalogRes : (catalogRes?.data || []);
-    const datalist = document.getElementById('skillSuggestions');
+    const datalist = document.getElementById('kyNangSuggestions');
     if (datalist) {
       datalist.innerHTML = catalog
         .map(s => `<option value="${escapeHtml(s.tenKyNang)}">${escapeHtml(s.nhomNganh || '')}</option>`)

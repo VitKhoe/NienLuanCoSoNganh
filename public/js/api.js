@@ -42,6 +42,17 @@ function postJson(url, data) {
   return jsonRequest('POST', url, data);
 }
 
+async function deleteJson(url) {
+  const res = await fetch(url, { method: 'DELETE' });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
+  if (!res.ok) {
+    throw new Error(data.message || `Lỗi máy chủ (${res.status})`);
+  }
+  return data;
+}
+
 // Gắn ?a=1&b=2 vào địa chỉ, bỏ qua tham số không có giá trị
 function withQuery(url, params = {}) {
   const query = new URLSearchParams();
@@ -506,6 +517,22 @@ export async function applyRecruitment(idTinTuyen, loiNhan) {
   const response = await jsonRequest('POST', `/api/tin-tuyen-dung/${idTinTuyen}/apply`, { loiNhan });
   return response.json();
 }
+export async function getMyApplications() {
+  const response = await request('/api/me/ung-tuyen');
+  return response.json();
+}
+export async function withdrawApplication(idUngTuyen) {
+  const response = await request(`/api/ung-tuyen/${idUngTuyen}`, { method: 'DELETE' });
+  return response.json();
+}
+export async function updateRecruitment(idTinTuyen, data) {
+  const response = await jsonRequest('PUT', `/api/tin-tuyen-dung/${idTinTuyen}`, data);
+  return response.json();
+}
+export async function deleteRecruitment(idTinTuyen) {
+  const response = await request(`/api/tin-tuyen-dung/${idTinTuyen}`, { method: 'DELETE' });
+  return response.json();
+}
 export async function getApplications(idTinTuyen) {
   return getJson(`/api/tin-tuyen-dung/${idTinTuyen}/ung-tuyen`);
 }
@@ -558,7 +585,20 @@ export async function fetchProjectActivityLog(idDuAn) {
   return getJson(`/api/activity-log?idDuAn=${encodeURIComponent(idDuAn)}`);
 }
 export async function suggestCandidates(idTinTuyen) {
-  return getJson(`/api/tin-tuyen-dung/${idTinTuyen}/goi-y`);
+  const token = localStorage.getItem('token') || '';
+  const res = await fetch(`/api/tin-tuyen-dung/${encodeURIComponent(idTinTuyen)}/goi-y`, {
+    method: 'GET',
+    headers: {
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    }
+  });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
+  if (!res.ok) {
+    throw new Error(data?.message || data?.error || text || `Lỗi máy chủ (${res.status})`);
+  }
+  return Array.isArray(data) ? data : (data?.data || []);
 }
 export async function getAdminUsers() {
   return getJson('/api/admin/users');

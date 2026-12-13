@@ -431,7 +431,6 @@ textarea {
 .badge {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   background: #eef2ff;
@@ -741,7 +740,8 @@ textarea {
 .auth-card {
   max-width: 420px;
   width: 100%;
-  padding: 32px;
+  padding-left: 32px;
+  padding-right: 32px;
   background: #fff;
   border-radius: 16px;
   box-shadow: var(--shadow-lg)
@@ -754,6 +754,7 @@ textarea {
   align-items: flex-start;
   height: calc(100vh - 64px);
   box-sizing: border-box;
+  margin-top: 10px;
 }
 
 .project-sidebar {
@@ -1311,35 +1312,8 @@ body {
   border: 3px solid #4f46e5;
   border-radius: 10px;
 }
-.project-btn{
-  margin-bottom: 5px;
-}
-.project-item.is-active{
-  background-color: #eef2ff;
-  border: 3px solid #4f46e5;
-  border-radius: 10px;
-}
-.member-name{
-  margin-left: 5px;
-}
 .fitContent{
   width: fit-content;
-}
-.project-item-header{
-  display: flex;
-}
-.bold-title{
-  font-weight: bold;
-  font-size: large;
-}
-.aline-r{
-    margin-left: auto;
-    height: fit-content;
-    padding: 10px;
-    align-items: center;
-}
-.project-desc{
-  margin-bottom: 0px;
 }
 .task-modal{
   padding: 15px;
@@ -1595,7 +1569,7 @@ body {
 }
 
 .pm-task-card.is-overdue {
-  border-left: 3px solid #dc2626;
+  
 }
 
 .pm-priority-badge {
@@ -1704,4 +1678,7 @@ body {
 }
 .modal {
   z-index: 1060 !important;
+}
+.fitct{
+  height: fit-content;
 }

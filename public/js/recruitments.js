@@ -26,7 +26,7 @@ export function renderJob(item) {
           <p>${escapeHtml(item.yeuCau)}</p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-          <button class="btn btn-outline-success btn-sm" onclick="joinProject(${item.idDuAN})">Xin tham gia dự án</button>
+          <button class="btn btn-outline-success btn-sm" onclick="joinProject(${item.idDuAn})">Xin tham gia dự án</button>
           ${Number(localStorage.getItem('currentUserId')) === Number(item.idUser)
             ? `<button class="btn btn-outline-primary btn-sm" onclick="viewApplications(${item.idTinTuyen})">Xem đơn ứng tuyển</button>`
             : `<button class="btn btn-outline-primary btn-sm" onclick="applyJob(${item.idTinTuyen})">Ứng tuyển</button>`}

@@ -22,6 +22,8 @@ import {
   getApplications,
   reviewApplication,
   suggestCandidates,
+  updateRecruitment,
+  deleteRecruitment,
   updateTask,
   updateTaskStatus,
   deleteTask,
@@ -174,6 +176,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   initUserSearchAutocomplete();
 
   await loadProjects();
+  const initialProjectId = Number(new URLSearchParams(window.location.search).get('id') || 0);
+  if (initialProjectId > 0) {
+    await window.selectProject(initialProjectId);
+  }
 });
 
 // ==========================================
@@ -217,6 +223,18 @@ function initModalEvents() {
       e.target.setAttribute('hidden', '');
     }
   });
+
+  const suggestModalEl = document.getElementById('suggestCandidatesModal');
+  if (suggestModalEl) {
+    suggestModalEl.addEventListener('click', (e) => {
+      if (e.target === suggestModalEl && window.bootstrap?.Modal) {
+        e.stopPropagation();
+      }
+    });
+    suggestModalEl.addEventListener('hidden.bs.modal', () => {
+      suggestModalEl.setAttribute('hidden', '');
+    });
+  }
 }
 
 function initSidebarToggle() {
@@ -1298,54 +1316,140 @@ window.handleDeleteDocument = async function (vanKienId, idDuAn) {
 // ==========================================
 // TAB 4: TUYỂN DỤNG, DUYỆT ỨNG VIÊN & GỢI Ý KỸ NĂNG
 // ==========================================
+function getRecruitmentStatusBadge(status) {
+  if (status === 'completed') {
+    return { label: 'Đã đóng', cls: 'bg-secondary' };
+  }
+  if (status === 'not_started') {
+    return { label: 'Chưa bắt đầu', cls: 'bg-warning text-dark' };
+  }
+  return { label: 'Đang tuyển', cls: 'bg-success' };
+}
+
+function toDateOnly(val) {
+  if (!val) return null;
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) return str.slice(0, 10) || null;
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function parseRecruitmentApiError(err, fallback) {
+  if (!err?.message) return fallback;
+  try {
+    const parsed = JSON.parse(err.message);
+    return parsed?.message || err.message;
+  } catch {
+    return err.message;
+  }
+}
+
 function renderRecruitmentsTab(container) {
   const p = currentProject;
   const perms = getMyProjectPermissions(p);
   const list = p.tinTuyenDung || [];
 
   container.innerHTML = `
-    <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h5 class="mb-0">Tin tuyển dụng của dự án (${list.length})</h5>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="mb-0">Tin tuyển dụng của dự án (${escapeHtml(list.length)})</h5>
       ${perms.canManage ? `
-        <button id="btnOpenRecruitmentModal" class="btn btn-sm btn-primary">+ Đăng tin tuyển dụng</button>
+        <button id="btnOpenRecruitmentModal" type="button" class="btn btn-sm btn-primary">+ Đăng tin tuyển dụng</button>
       ` : ''}
     </div>
 
     ${list.length === 0 ? `
-      <p class="text-muted fst-italic p-3 bg-light rounded">Dự án chưa đăng tin tuyển dụng nào.</p>
+      <p class="text-muted fst-italic p-3 bg-light rounded mb-0">Dự án chưa đăng tin tuyển dụng nào.</p>
     ` : `
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        ${list.map((tin) => `
+      <div class="d-flex flex-column gap-3">
+        ${list.map((tin) => {
+          const statusBadge = getRecruitmentStatusBadge(tin.trangThai);
+          const isClosed = tin.trangThai === 'completed';
+          const toggleBtnClass = isClosed ? 'btn-outline-success' : 'btn-outline-secondary';
+          const toggleBtnText = isClosed ? 'Mở lại' : 'Đóng tin';
+          return `
           <div class="card">
             <div class="card-body">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
                 <div>
-                  <h6 class="mb-1 fw-bold">${escapeHtml(tin.tieuDe)}</h6>
+                  <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                    <h6 class="mb-0 fw-bold">${escapeHtml(tin.tieuDe)}</h6>
+                    <span class="badge ${escapeHtml(statusBadge.cls)}">${escapeHtml(statusBadge.label)}</span>
+                  </div>
                   <div class="small text-muted">
-                    Hạn nộp: ${formatDateVN(tin.hanNop)} · Ứng viên: <strong>${Number(tin.soUngVien || 0)}</strong>
-                    ${Number(tin.soChoDuyet || 0) > 0 ? `<span class="badge bg-warning text-dark ms-1">${tin.soChoDuyet} chờ duyệt</span>` : ''}
+                    Hạn nộp: ${escapeHtml(formatDateVN(tin.hanNop))} · Ứng viên: <strong>${escapeHtml(Number(tin.soUngVien || 0))}</strong>
+                    ${Number(tin.soChoDuyet || 0) > 0 ? `<span class="badge bg-warning text-dark ms-1">${escapeHtml(tin.soChoDuyet)} chờ duyệt</span>` : ''}
                   </div>
                 </div>
                 ${perms.canManage ? `
-                  <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn btn-xs btn-outline" onclick="loadJobApplicants(${tin.idTinTuyen})">
-                      Đơn ứng tuyển (${Number(tin.soUngVien || 0)})
+                  <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadJobApplicants(${escapeHtml(tin.idTinTuyen)})">
+                      Đơn ứng tuyển (${escapeHtml(Number(tin.soUngVien || 0))})
                     </button>
-                    <button type="button" class="btn btn-xs btn-outline" onclick="loadSuggestedCandidates(${tin.idTinTuyen})">
-                      Gợi ý ứng viên phù hợp
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadSuggestedCandidates(${escapeHtml(tin.idTinTuyen)})">
+                      Gợi ý ứng viên
+                    </button>
+                    <button type="button" class="btn btn-sm ${escapeHtml(toggleBtnClass)}" onclick="handleToggleRecruitmentStatus(${escapeHtml(tin.idTinTuyen)})">
+                      ${escapeHtml(toggleBtnText)}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="handleDeleteRecruitment(${escapeHtml(tin.idTinTuyen)})">
+                      Xóa tin
                     </button>
                   </div>
                 ` : ''}
               </div>
-              <p class="small mt-2 mb-0" style="white-space:pre-line;">${escapeHtml(tin.yeuCau)}</p>
-              <div id="jobPanel_${tin.idTinTuyen}" style="margin-top:10px;" hidden></div>
+              <p class="small mt-2 mb-0 text-break">${escapeHtml(tin.yeuCau)}</p>
+              <div id="jobPanel_${escapeHtml(tin.idTinTuyen)}" class="mt-2" hidden></div>
             </div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `}
   `;
 }
+
+window.handleToggleRecruitmentStatus = async function (idTinTuyen) {
+  if (!currentProject) return;
+  const tin = (currentProject.tinTuyenDung || []).find(
+    (item) => Number(item.idTinTuyen) === Number(idTinTuyen)
+  );
+  if (!tin) return;
+
+  const nextStatus = tin.trangThai === 'completed' ? 'in_progress' : 'completed';
+  try {
+    const res = await updateRecruitment(tin.idTinTuyen, {
+      tieuDe: tin.tieuDe,
+      yeuCau: tin.yeuCau,
+      hanNop: toDateOnly(tin.hanNop),
+      trangThai: nextStatus
+    });
+    showToast(res?.message || (nextStatus === 'completed' ? 'Đã đóng tin tuyển dụng' : 'Đã mở lại tin tuyển dụng'));
+    await window.selectProject(currentProject.idDuAn, true);
+  } catch (err) {
+    showToast(parseRecruitmentApiError(err, 'Không thể cập nhật trạng thái tin tuyển dụng'), 'error');
+  }
+};
+
+window.handleDeleteRecruitment = async function (idTinTuyen) {
+  if (!currentProject) return;
+  const tin = (currentProject.tinTuyenDung || []).find(
+    (item) => Number(item.idTinTuyen) === Number(idTinTuyen)
+  );
+  const titleText = tin?.tieuDe ? `"${tin.tieuDe}"` : `#${idTinTuyen}`;
+  if (!confirm(`Bạn có chắc chắn muốn xóa tin tuyển dụng ${titleText}?`)) return;
+
+  try {
+    const res = await deleteRecruitment(idTinTuyen);
+    showToast(res?.message || 'Đã xóa tin tuyển dụng');
+    await window.selectProject(currentProject.idDuAn, true);
+  } catch (err) {
+    showToast(parseRecruitmentApiError(err, 'Không thể xóa tin tuyển dụng'), 'error');
+  }
+};
 
 window.loadJobApplicants = async function (idTinTuyen) {
   const box = document.getElementById(`jobPanel_${idTinTuyen}`);
@@ -1403,46 +1507,177 @@ window.handleReviewApplicant = async function (idUngTuyen, trangThai) {
   }
 };
 
-window.loadSuggestedCandidates = async function (idTinTuyen) {
-  const box = document.getElementById(`jobPanel_${idTinTuyen}`);
-  if (!box) return;
-  box.hidden = false;
-  box.innerHTML = `<p class="small text-muted mb-0">Đang đối khớp kỹ năng ứng viên...</p>`;
+let suggestRequestSeq = 0;
 
-  try {
-    const list = await suggestCandidates(idTinTuyen);
-    if (!list || list.length === 0) {
-      box.innerHTML = `<div class="p-2 bg-light rounded small text-muted">Chưa tìm thấy người dùng ngoài dự án có kỹ năng trùng khớp từ khóa yêu cầu.</div>`;
-      return;
-    }
-    box.innerHTML = `
-      <div class="p-2 bg-light rounded">
-        <strong class="small d-block mb-2">Ứng viên phù hợp kỹ năng (chưa thuộc dự án):</strong>
-        ${list.map((c) => `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #e2e8f0;">
-            <div class="small">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                ${renderClickableAvatarHtml(c.avatar, c.tenNguoiDung, c.idUser)}
-                <strong data-profile-user-id="${escapeHtml(c.idUser)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(c.tenNguoiDung)}</strong>
-                <span class="badge bg-success">Khớp ${escapeHtml(c.soKyNangKhop)} kỹ năng</span>
-              </div>
-              <div class="mt-1">
-                ${(c.kyNangKhop || []).map((k) => `<span class="badge bg-light text-dark border me-1">${escapeHtml(k)}</span>`).join('')}
-              </div>
-            </div>
-            <button type="button" class="btn btn-xs btn-primary" onclick="quickInviteCandidate(${escapeHtml(c.idUser)})">+ Thêm vào dự án</button>
-          </div>
-        `).join('')}
-      </div>
-    `;
-  } catch (err) {
-    box.innerHTML = `<div class="text-danger small">${escapeHtml(err.message || 'Không tải được gợi ý')}</div>`;
+window.closeSuggestCandidatesModal = function () {
+  const modalEl = document.getElementById('suggestCandidatesModal');
+  if (!modalEl) return;
+  if (window.bootstrap?.Modal) {
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+  } else {
+    closeModal('suggestCandidatesModal');
   }
 };
 
-window.quickInviteCandidate = async function (idUser) {
+function openSuggestCandidatesModal() {
+  const modalEl = document.getElementById('suggestCandidatesModal');
+  if (!modalEl) return;
+  modalEl.removeAttribute('hidden');
+  if (window.bootstrap?.Modal) {
+    modalEl.classList.add('fade');
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  } else {
+    modalEl.classList.remove('fade');
+    openModal('suggestCandidatesModal');
+  }
+}
+
+window.loadSuggestedCandidates = async function (idTinTuyen) {
   if (!currentProject) return;
-  await window.quickChangeMemberRole(idUser, 'nhan_vien');
+  const perms = getMyProjectPermissions(currentProject);
+  if (!perms.canManage) {
+    showToast('Chỉ Quản lý dự án mới được xem gợi ý ứng viên', 'error');
+    return;
+  }
+
+  const bodyEl = document.getElementById('suggestCandidatesModalBody');
+  const subtitleEl = document.getElementById('suggestCandidatesModalSubtitle');
+  if (!bodyEl) return;
+
+  const tin = (currentProject.tinTuyenDung || []).find(
+    (item) => Number(item.idTinTuyen) === Number(idTinTuyen)
+  );
+  if (subtitleEl) {
+    subtitleEl.textContent = tin?.tieuDe ? `Tin tuyển dụng: ${tin.tieuDe}` : `Tin tuyển dụng #${idTinTuyen}`;
+  }
+
+  bodyEl.innerHTML = `
+    <div class="text-center py-4 text-muted">
+      <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
+      <span>Đang tải và đối sánh kỹ năng ứng viên...</span>
+    </div>
+  `;
+  openSuggestCandidatesModal();
+
+  const reqId = ++suggestRequestSeq;
+  try {
+    const rawList = await suggestCandidates(idTinTuyen);
+    if (reqId !== suggestRequestSeq) return;
+
+    const sortedList = [...(Array.isArray(rawList) ? rawList : [])].sort(
+      (a, b) => Number(b.soKyNangKhop || 0) - Number(a.soKyNangKhop || 0)
+    );
+
+    if (sortedList.length === 0) {
+      bodyEl.innerHTML = `
+        <div class="text-center py-4 text-muted">
+          <p class="mb-1 fw-semibold">Chưa tìm thấy ứng viên phù hợp với yêu cầu kỹ năng của tin tuyển dụng này.</p>
+          <small>Hệ thống đối sánh kỹ năng trong hồ sơ năng lực của người dùng (chưa thuộc dự án) với tiêu đề và yêu cầu công việc.</small>
+        </div>
+      `;
+      return;
+    }
+
+    const isProjectCompleted = currentProject?.trangThai === 'completed';
+    const existingMemberIds = new Set(
+      (currentProject?.thanhVien || []).map((m) => Number(m.idUser))
+    );
+
+    bodyEl.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <small class="text-muted">
+          Tìm thấy <strong>${escapeHtml(sortedList.length)}</strong> ứng viên phù hợp (sắp xếp theo độ khớp giảm dần)
+        </small>
+        ${isProjectCompleted ? `<span class="badge bg-secondary">Dự án đã hoàn thành — không thể thêm thành viên</span>` : ''}
+      </div>
+      <div class="list-group">
+        ${sortedList.map((c) => {
+          const uid = Number(c.idUser);
+          const alreadyInProject = existingMemberIds.has(uid);
+          const matchedSkills = Array.isArray(c.kyNangKhop) ? c.kyNangKhop : [];
+          return `
+            <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+              <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                  ${renderClickableAvatarHtml(c.avatar, c.tenNguoiDung, uid)}
+                  <strong data-profile-user-id="${escapeHtml(uid)}" style="cursor:pointer" title="Xem hồ sơ năng lực">${escapeHtml(c.tenNguoiDung || `User #${uid}`)}</strong>
+                  <span class="badge bg-success">Khớp ${escapeHtml(Number(c.soKyNangKhop || matchedSkills.length))} kỹ năng</span>
+                </div>
+                <div class="mt-2 d-flex flex-wrap gap-1">
+                  ${matchedSkills.map((k) => `<span class="badge bg-light text-dark border fw-normal">${escapeHtml(k)}</span>`).join('')}
+                </div>
+              </div>
+              <div class="d-flex align-items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-profile-user-id="${escapeHtml(uid)}">
+                  Xem hồ sơ
+                </button>
+                ${alreadyInProject ? `
+                  <button type="button" class="btn btn-sm btn-success" disabled>Đã thuộc dự án</button>
+                ` : `
+                  <button type="button"
+                          class="btn btn-sm btn-primary"
+                          ${isProjectCompleted ? 'disabled title="Dự án đã hoàn thành, không thể thêm thành viên"' : `onclick="quickInviteCandidate(${escapeHtml(uid)}, this)"`}>
+                    Thêm vào dự án
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } catch (err) {
+    if (reqId !== suggestRequestSeq) return;
+    const errMsg = parseRecruitmentApiError(err, 'Không thể tải danh sách gợi ý ứng viên');
+    bodyEl.innerHTML = `
+      <div class="alert alert-danger mb-0 small" role="alert">
+        <strong>Lỗi khi tải gợi ý ứng viên:</strong> ${escapeHtml(errMsg)}
+      </div>
+    `;
+  }
+};
+
+window.quickInviteCandidate = async function (idUser, btnEl) {
+  if (!currentProject) return;
+  if (currentProject.trangThai === 'completed') {
+    showToast('Dự án đã hoàn thành, không thể thêm thành viên mới', 'error');
+    return;
+  }
+  const uid = Number(idUser);
+  if (!uid) return;
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Đang thêm...';
+  }
+
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(currentProject.idDuAn)}/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idUser: uid, vaiTro: 'nhan_vien' })
+    });
+    const text = await res.text();
+    let msg = text;
+    try { msg = JSON.parse(text).message || text; } catch {}
+    if (!res.ok) throw new Error(msg || 'Không thể thêm ứng viên vào dự án');
+
+    if (btnEl) {
+      btnEl.classList.remove('btn-primary');
+      btnEl.classList.add('btn-success');
+      btnEl.textContent = 'Đã thêm';
+      btnEl.disabled = true;
+    }
+    showToast(msg || 'Đã thêm ứng viên vào dự án với vai trò Nhân viên');
+    await window.selectProject(currentProject.idDuAn, true);
+    loadProjects();
+  } catch (err) {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = 'Thêm vào dự án';
+    }
+    showToast(parseRecruitmentApiError(err, 'Không thể thêm ứng viên vào dự án'), 'error');
+  }
 };
 
 // ==========================================

@@ -34,7 +34,7 @@
       </div>
     </nav>
 
-    <main class="container account-layout">
+    <main class="container account-layout main-content">
 
       <!-- ===== 1. Hồ sơ cá nhân (Bảng user + hoso) ===== -->
       <section class="card">
@@ -281,6 +281,22 @@
               <button type="submit" class="btn btn-success" id="btnSaveKinhNghiem">Thêm kinh nghiệm</button>
             </div>
           </form>
+        </div>
+      </section>
+
+      <!-- ===== 6. Đơn ứng tuyển của tôi (Bảng ungtuyen) ===== -->
+      <section class="card" id="myApplicationsSection">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="card-title mb-0">Đơn ứng tuyển của tôi</h2>
+            <span class="badge bg-secondary" id="myApplicationsCount">0</span>
+          </div>
+
+          <div id="myApplicationsAlert" class="alert d-none py-2 px-3 small" role="alert"></div>
+
+          <div id="myApplicationsContainer">
+            <p class="text-muted small mb-0">Đang tải danh sách đơn ứng tuyển...</p>
+          </div>
         </div>
       </section>
 

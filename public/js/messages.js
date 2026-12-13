@@ -28,7 +28,12 @@ let lastMessageId = null;   // idMessage của tin mới nhất đã hiển th�
 // ---------- Danh sách cuộc trò chuyện ----------
 
 function renderChatItem(chat) {
+  const avatarUrl = chat.avatar;
   const initial = (chat.ten || '?').trim().charAt(0).toUpperCase();
+  const avatarHtml = (avatarUrl != null)
+    ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(chat.tenThanhVien || '')}" class="rounded-circle object-fit-cover border flex-shrink-0" style="width: 40px; height: 40px;" />`
+    : `${escapeHtml(initial)}`;
+
   const active = current && chat.idChatBox === current.idChatBox ? 'is-active' : '';
   const last = chat.tinCuoi;
   const preview = last
@@ -37,7 +42,7 @@ function renderChatItem(chat) {
 
   return `
     <li class="chat-item ${active}" data-id="${chat.idChatBox}">
-      <div class="avatar">${escapeHtml(initial)}</div>
+      <div class="avatar" data-profile-user-id="116" style="cursor:pointer" title="Xem hồ sơ năng lực">${avatarHtml}</div>
       <div class="chat-item-info">
         <div class="chat-item-name">${escapeHtml(chat.ten)}${chat.loai === 'Group' ? ' <span class="badge">Nhóm</span>' : ''}</div>
         <div class="chat-item-preview">${escapeHtml(preview)}</div>
